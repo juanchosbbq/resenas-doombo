@@ -7,7 +7,15 @@
 # Uso:  powershell -ExecutionPolicy Bypass -File scripts\variables-nube.ps1
 
 $ErrorActionPreference = 'Stop'
-$dir = Join-Path $env:APPDATA 'resenas-doombo'
+# Si las credenciales se crearon desde la app de Claude, Windows las guarda en la carpeta privada de
+# la app (LocalCache) y una terminal normal no las ve en %APPDATA%: se buscan en los dos sitios.
+$carpetas = @(Join-Path $env:APPDATA 'resenas-doombo')
+$carpetas += Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -Filter 'Claude_*' -ErrorAction SilentlyContinue |
+    ForEach-Object { Join-Path $_.FullName 'LocalCache\Roaming\resenas-doombo' }
+$dir = $carpetas |
+    Where-Object { (Test-Path (Join-Path $_ 'client_secret.json')) -and (Test-Path (Join-Path $_ 'token.json')) } |
+    Select-Object -First 1
+if (-not $dir) { throw "No encuentro client_secret.json y token.json. He buscado en: $($carpetas -join '; ')" }
 $client = (Get-Content (Join-Path $dir 'client_secret.json') -Raw -Encoding UTF8 | ConvertFrom-Json).installed
 $token  = Get-Content (Join-Path $dir 'token.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if (-not $client.client_secret -or -not $token.refresh_token) { throw "Faltan credenciales de Google en $dir." }
