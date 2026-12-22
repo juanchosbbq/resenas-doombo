@@ -50,9 +50,26 @@ Requisitos: Node.js 24 o superior.
 4. Abrir http://localhost:3000 y pulsar "Actualizar desde Google". La primera vez se puede hacer la
    copia completa con `npm run sync -- --full`.
 
-Por defecto el servidor solo acepta conexiones desde el propio ordenador. Para publicarlo en un servidor
-hay que definir `HOST=0.0.0.0` y `APP_PASSWORD` (el panel pide esa contraseña), y pasar las credenciales
-de Google por variables (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`) en lugar de
-archivos.
+Por defecto el servidor solo acepta conexiones desde el propio ordenador.
+
+### Publicarlo en la nube (Railway)
+
+El servicio se despliega desde `main` y guarda la base de datos en un disco montado en `/data`.
+
+1. Ejecuta en tu ordenador `scripts\variables-nube.ps1`: te pide una contraseña para el panel y copia
+   todas las variables al portapapeles, sin mostrarlas.
+2. En Railway, servicio > **Variables** > **Raw Editor**: pega, guarda y despliega.
+
+| Variable | Para qué |
+|---|---|
+| `HOST=0.0.0.0` | Aceptar conexiones de fuera. Exige `APP_PASSWORD`. |
+| `APP_PASSWORD` | Contraseña del panel (mínimo 12 caracteres; el usuario da igual). |
+| `DB_PATH=/data/resenas.db` | Base de datos en el disco persistente. |
+| `SYNC_EVERY_HOURS=24` | Sincronización automática con Google. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | Acceso a las reseñas. |
+| `ANTHROPIC_API_KEY` | Opcional: funciones con IA. |
+
+La nube y tu ordenador tienen bases de datos distintas: las reseñas y respuestas coinciden porque vienen
+de Google, pero los borradores, los ajustes por local, los análisis y el gasto de la IA son de cada una.
 
 Las credenciales y la base de datos nunca se suben al repositorio (ver `.gitignore`).

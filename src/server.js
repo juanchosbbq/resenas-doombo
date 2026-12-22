@@ -1,30 +1,29 @@
 // Servidor del panel de reseñas.
 import express from 'express';
 import { db } from './db.js';
-import { APP_PASSWORD, HOST, PORT, PUBLIC_DIR } from './config.js';
+import { APP_PASSWORD, HOST, IS_LOCAL, PORT, PUBLIC_DIR, SYNC_EVERY_HOURS } from './config.js';
+import { MIN_PASSWORD_LENGTH, requirePassword, sameOriginOnly } from './security.js';
 import { putReply } from './google.js';
 import { syncAll } from './sync.js';
 import { AiNotConfiguredError, analyzeComplaints, MAX_TOPIC_REVIEWS, suggestReply } from './ai.js';
 import { compare, monthly, negativeReviews } from './tracking.js';
 import { usageSummary } from './usage.js';
 
-if (HOST !== '127.0.0.1' && HOST !== 'localhost' && !APP_PASSWORD) {
-  console.error('Para escuchar fuera de esta máquina hay que definir APP_PASSWORD.');
+if (!IS_LOCAL && APP_PASSWORD.length < MIN_PASSWORD_LENGTH) {
+  console.error(`Para escuchar fuera de esta máquina hay que definir APP_PASSWORD (mínimo ${MIN_PASSWORD_LENGTH} caracteres).`);
   process.exit(1);
 }
 
 const app = express();
-app.use(express.json({ limit: '100kb' }));
+app.disable('x-powered-by');
+if (!IS_LOCAL) app.set('trust proxy', 1); // detrás del proxy del servidor: req.ip es la IP real
 
-// Acceso con contraseña compartida (HTTP Basic) cuando se define APP_PASSWORD.
-if (APP_PASSWORD) {
-  app.use((req, res, next) => {
-    const [, b64 = ''] = (req.headers.authorization || '').split(' ');
-    const pass = Buffer.from(b64, 'base64').toString().split(':').slice(1).join(':');
-    if (pass === APP_PASSWORD) return next();
-    res.set('WWW-Authenticate', 'Basic realm="Resenas", charset="UTF-8"').status(401).send('Acceso restringido');
-  });
-}
+// Para que el servidor sepa si el panel está vivo. Sin contraseña y sin datos.
+app.get('/health', (req, res) => res.json({ ok: true }));
+
+if (APP_PASSWORD) app.use(requirePassword(APP_PASSWORD));
+app.use(sameOriginOnly);
+app.use(express.json({ limit: '100kb' }));
 
 app.use(express.static(PUBLIC_DIR));
 
@@ -275,4 +274,30 @@ app.post(
 
 app.get('/api/ai-usage', (req, res) => res.json(usageSummary()));
 
-app.listen(PORT, HOST, () => console.log(`Panel de reseñas en http://${HOST}:${PORT}`));
+// ---------- Sincronización automática ----------
+// Se comprueba cada 15 minutos si toca, así un reinicio del servidor ni la repite ni se la salta.
+// Con la base de datos vacía (primer arranque) hace la copia completa.
+const RETRY_MS = 60 * 60 * 1000;
+let lastAttempt = 0;
+async function autoSync() {
+  const { oldest, missing } = db
+    .prepare('SELECT MIN(last_sync) AS oldest, SUM(last_sync IS NULL) AS missing FROM locations')
+    .get();
+  const due = missing > 0 || Date.now() - Date.parse(oldest) >= SYNC_EVERY_HOURS * 3600 * 1000;
+  if (!due || Date.now() - lastAttempt < RETRY_MS) return;
+  lastAttempt = Date.now();
+  try {
+    const results = await syncAll();
+    console.log('Sincronización automática:', results.map((r) => `${r.location} ${r.read}`).join(' · '));
+  } catch (error) {
+    console.error('Falló la sincronización automática (se reintenta en 1 hora):', error.message);
+  }
+}
+
+app.listen(PORT, HOST, () => {
+  console.log(`Panel de reseñas en http://${HOST}:${PORT}`);
+  if (SYNC_EVERY_HOURS > 0) {
+    autoSync();
+    setInterval(autoSync, 15 * 60 * 1000);
+  }
+});

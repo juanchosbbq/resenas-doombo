@@ -26,6 +26,9 @@ export const PORT = Number(process.env.PORT || 3000);
 // En local solo escucha en esta máquina. En un servidor, HOST=0.0.0.0 y APP_PASSWORD obligatoria.
 export const HOST = process.env.HOST || '127.0.0.1';
 export const APP_PASSWORD = process.env.APP_PASSWORD || '';
+export const IS_LOCAL = HOST === '127.0.0.1' || HOST === 'localhost';
+// Sincronización automática con Google cada N horas (0 = solo a mano, que es lo normal en local).
+export const SYNC_EVERY_HOURS = Number(process.env.SYNC_EVERY_HOURS || 0);
 
 // Locales del piloto: identificador de la ficha en Google Business Profile (ver docs/CONTEXTO.md).
 export const LOCATIONS = [
