@@ -32,6 +32,7 @@ Qué hace:
 
 - **Códigos QR** por local y zona (mesas, barra, ticket…): llevan directo a dejar la reseña en Google y
   cuentan los escaneos. No se asocian a empleados ni guardan datos de quien escanea.
+  Cada uno tiene su cartel listo para imprimir (mesa, barra o pared).
 
 ### Arrancarlo en este ordenador
 
@@ -69,7 +70,7 @@ El servicio se despliega desde `main` y guarda la base de datos en un disco mont
 | `APP_PASSWORD` | Contraseña del panel (mínimo 12 caracteres; el usuario da igual). |
 | `DB_PATH=/data/resenas.db` | Base de datos en el disco persistente. |
 | `SYNC_EVERY_HOURS=24` | Sincronización automática con Google. |
-| `PUBLIC_URL` | Opcional: dirección que llevan los QR. Por defecto, el dominio de Railway. |
+| `PUBLIC_URL` | Opcional: dirección que llevan los QR. En la nube: `https://opiniones.equipojuanchos.com`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | Acceso a las reseñas. |
 | `ANTHROPIC_API_KEY` | Opcional: funciones con IA. |
 

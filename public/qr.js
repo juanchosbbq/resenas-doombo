@@ -93,6 +93,7 @@ function showQr(id) {
   $('#qr-url').textContent = point.url;
   $('#qr-url').href = point.url;
   $('#qr-download').href = `/api/qr/${point.id}/image.png?download=1`;
+  $('#qr-poster').href = `cartel.html?id=${point.id}`;
   $('#dlg-qr').showModal();
 }
 

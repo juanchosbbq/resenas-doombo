@@ -190,7 +190,7 @@ blockquote {
   margin: 0; padding: var(--space-3) var(--space-4); background: var(--rosa-suave);
   border-left: 4px solid var(--rojo-brasa); white-space: pre-wrap;
 }
-.dlg-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.dlg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 
 .toast {
   position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);

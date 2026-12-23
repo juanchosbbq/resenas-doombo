@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cartel QR · Juancho's BBQ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="cartel.css">
+  <style id="page-size"></style>
+</head>
+<body>
+  <form class="poster-tools" id="tools">
+    <div class="filter-row">
+      <label>Tamaño
+        <select name="size">
+          <option value="a6">Mesa: 4 por hoja (A6)</option>
+          <option value="a5">Barra: 2 por hoja (A5)</option>
+          <option value="a4">Pared: 1 por hoja (A4)</option>
+        </select>
+      </label>
+      <label class="grow">Título <input name="title" maxlength="32" value="¿Qué tal todo?"></label>
+      <label class="grow">Texto <input name="text" maxlength="70" value="Cuéntanos tu experiencia en Google"></label>
+      <button class="btn btn-primary">Imprimir</button>
+      <a class="btn btn-ghost" href="/#qr">Volver</a>
+    </div>
+    <p class="muted" id="status">Cargando…</p>
+    <p class="qr-alert" id="overflow" role="status" hidden>El texto no cabe en el cartel: acórtalo antes de imprimir.</p>
+    <p class="qr-alert" id="local" hidden>Estás en el panel de tu ordenador: este QR no funciona fuera de aquí. Imprime los del panel de la nube.</p>
+    <p class="muted">Imprime al 100 % (sin «ajustar a la página») y prueba el QR con el móvil antes de sacar todas las copias. No ofrezcas nada a cambio de la reseña ni pidas una nota concreta: Google lo prohíbe.</p>
+  </form>
+  <main class="sheet" id="sheet"></main>
+  <script src="cartel.js" type="module"></script>
+</body>
+</html>
