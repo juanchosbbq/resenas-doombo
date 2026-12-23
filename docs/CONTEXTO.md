@@ -25,6 +25,13 @@ Lo más importante es la **gestión de las reseñas**:
 4. Motivación del equipo: por definir, con métricas de calidad (nota del local, respuestas a tiempo,
    menos quejas), no con número de reseñas por persona.
 
+## Ampliación al resto de locales
+Decidido el 23/12/2026, en tres fases:
+1. Los 6 locales con Joombo (Embajadores, Gabriel Lobo, Goya, Majadahonda, Malasaña y Pozuelo) entran en
+   solo lectura (`locations.read_only`). Las fichas se descubren solas al sincronizar.
+2. En 4–6 semanas, comparar y decidir si se deja Joombo. Mirar antes permanencia y preaviso del contrato.
+3. Si se deja, local a local: activar respuestas y cambiar sus QR. Antes, accesos por local.
+
 ## Normas de Google
 Consultadas el 23/12/2026 a través de resúmenes de buscador; falta leer la página original:
 https://support.google.com/contributionpolicy/answer/7400114

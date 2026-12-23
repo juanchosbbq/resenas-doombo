@@ -37,12 +37,17 @@ export const PUBLIC_URL = (
 export const SYNC_EVERY_HOURS = Number(process.env.SYNC_EVERY_HOURS || 0);
 
 // Locales del piloto: identificador de la ficha en Google Business Profile (ver docs/CONTEXTO.md).
+// El resto de fichas de la cuenta (los locales con Joombo) se descubren al sincronizar y entran en
+// solo lectura: ver src/sync.js.
 export const LOCATIONS = [
   { id: '1937894466674942835', short: 'Las Tablas' },
   { id: '5006375506636261585', short: 'Valladolid' },
   { id: '3499382858896337193', short: 'San Leopoldo' },
   { id: '8173102675125879325', short: 'Chamberí' },
 ];
+
+// Nombre corto de los locales que se descubren, buscándolo en el título de la ficha o en su dirección.
+export const OTHER_NAMES = ['Embajadores', 'Gabriel Lobo', 'Goya', 'Majadahonda', 'Malasaña', 'Pozuelo'];
 
 function readJson(file) {
   // PowerShell 5 guarda UTF-8 con BOM: lo quitamos antes de parsear.

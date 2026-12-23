@@ -71,9 +71,11 @@ function renderCards() {
     .map((l) => {
       const pending = l.pending
         ? `<span class="pill ${l.pending_low ? 'pill-bad' : 'pill-warn'}">${fmtNum(l.pending)} sin responder${l.pending_low ? ` · ${l.pending_low} de ≤3★` : ''}</span>`
-        : '<span class="pill pill-good">Todo respondido</span>';
+        : l.last_sync
+          ? '<span class="pill pill-good">Todo respondido</span>'
+          : '<span class="pill pill-warn">Pendiente de copiar</span>';
       return `<button class="card" data-card="${l.id}" aria-pressed="${state.loc.has(l.id)}">
-        <div class="card-head"><span class="card-name">${esc(l.short)}</span>${settingsLink(l)}</div>
+        <div class="card-head"><span class="card-name">${esc(l.short)}</span>${l.read_only ? '<span class="pill pill-neutral">Joombo</span>' : settingsLink(l)}</div>
         <div class="card-rating">${fmtNum(l.average, 1)} <small>★ · ${fmtNum(l.total)} reseñas</small></div>
         <div class="card-stats"><span>Últimos 30 días: ${fmtNum(l.last30)} (media ${fmtNum(l.avg30, 1)})</span></div>
         <div class="card-stats">${pending}</div>
@@ -104,12 +106,20 @@ function reviewHtml(r) {
       ? `<span class="pill pill-neutral">Borrador${r.draft_source === 'ia' ? ' de la IA' : ''}</span>`
       : '<span class="pill pill-bad">Sin responder</span>';
 
+  if (r.read_only) return reviewShell(r, text, status, r.reply ? replyHtml(r) : '', '<span class="muted">Se responde en Joombo (solo lectura)</span>');
+
   const body = r.reply
-    ? `<div class="reply"><div class="reply-label">Respuesta publicada</div>${esc(r.reply)}</div>
+    ? `${replyHtml(r)}
        <div class="editor-actions" style="margin-top:8px"><button class="link-btn" data-edit="${r.id}">Editar respuesta</button></div>
        <div class="editor" data-editor="${r.id}" hidden>${editorHtml(r, r.reply)}</div>`
     : `<div class="editor" data-editor="${r.id}">${editorHtml(r, r.draft || '')}</div>`;
 
+  return reviewShell(r, text, status, body);
+}
+
+const replyHtml = (r) => `<div class="reply"><div class="reply-label">Respuesta publicada</div>${esc(r.reply)}</div>`;
+
+function reviewShell(r, text, status, body, note = '') {
   return `<article class="review${r.stars <= 3 ? ' is-low' : ''}" data-review="${r.id}">
     <div class="review-head">
       ${starsHtml(r.stars)}
@@ -121,6 +131,7 @@ function reviewHtml(r) {
     <div class="review-tools">
       <a class="link-btn" href="${REPORT_URL}" target="_blank" rel="noopener noreferrer"
          title="Abre la herramienta de Google para denunciar reseñas. Solo prospera si la reseña incumple sus políticas (spam, contenido ofensivo, conflicto de intereses, reseña falsa…).">Denunciar a Google ↗</a>
+      ${note}
     </div>
     ${body}
   </article>`;
