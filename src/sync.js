@@ -1,7 +1,7 @@
 // Copia las reseñas de Google a la base de datos local.
 import { db } from './db.js';
 import { LOCATIONS } from './config.js';
-import { getAccountName, getLocationTitle, listReviews } from './google.js';
+import { getAccountName, getLocationInfo, listReviews } from './google.js';
 
 const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 const MARGIN_MS = 7 * 24 * 3600 * 1000; // en incremental, re-leemos una semana por si hubo cambios
@@ -38,7 +38,7 @@ async function doSync(full) {
   const account = await getAccountName();
   const results = [];
   for (const loc of LOCATIONS) {
-    const row = db.prepare('SELECT last_sync, title FROM locations WHERE id = ?').get(loc.id);
+    const row = db.prepare('SELECT last_sync, title, review_url FROM locations WHERE id = ?').get(loc.id);
     const since = !full && row?.last_sync ? Date.parse(row.last_sync) - MARGIN_MS : null;
     const startedAt = new Date().toISOString();
     let count = 0;
@@ -65,9 +65,12 @@ async function doSync(full) {
       return Date.parse(reviews.at(-1).updateTime) > since; // seguir solo si quedan recientes
     });
 
-    const title = row?.title || (await getLocationTitle(loc.id));
-    db.prepare('UPDATE locations SET title = ?, average = ?, total = ?, last_sync = ? WHERE id = ?').run(
+    const info = row?.title && row?.review_url ? null : await getLocationInfo(loc.id);
+    const title = row?.title || info.title;
+    const reviewUrl = row?.review_url || info.reviewUrl;
+    db.prepare('UPDATE locations SET title = ?, review_url = ?, average = ?, total = ?, last_sync = ? WHERE id = ?').run(
       title,
+      reviewUrl,
       summary?.averageRating ?? null,
       summary?.totalReviewCount ?? null,
       startedAt,

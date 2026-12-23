@@ -8,6 +8,7 @@ import { syncAll } from './sync.js';
 import { AiNotConfiguredError, analyzeComplaints, MAX_TOPIC_REVIEWS, suggestReply } from './ai.js';
 import { compare, monthly, negativeReviews } from './tracking.js';
 import { usageSummary } from './usage.js';
+import { createPoint, getPoint, handleScan, qrPng, qrSummary, updatePoint } from './qr.js';
 
 if (!IS_LOCAL && APP_PASSWORD.length < MIN_PASSWORD_LENGTH) {
   console.error(`Para escuchar fuera de esta máquina hay que definir APP_PASSWORD (mínimo ${MIN_PASSWORD_LENGTH} caracteres).`);
@@ -21,6 +22,9 @@ if (!IS_LOCAL) app.set('trust proxy', 1); // detrás del proxy del servidor: req
 // Para que el servidor sepa si el panel está vivo. Sin contraseña y sin datos.
 app.get('/health', (req, res) => res.json({ ok: true }));
 
+// Lo que abre el cliente al escanear un QR: va antes de la contraseña y solo redirige a Google.
+app.get('/q/:code', handleScan);
+
 if (APP_PASSWORD) app.use(requirePassword(APP_PASSWORD));
 app.use(sameOriginOnly);
 app.use(express.json({ limit: '100kb' }));
@@ -28,7 +32,7 @@ app.use(express.json({ limit: '100kb' }));
 app.use(express.static(PUBLIC_DIR));
 
 const wrap = (fn) => (req, res) =>
-  Promise.resolve(fn(req, res)).catch((error) => {
+  Promise.resolve().then(() => fn(req, res)).catch((error) => {
     const status = error instanceof AiNotConfiguredError ? 503 : error.status || 500;
     console.error(error);
     res.status(status).json({ error: error.message });
@@ -274,14 +278,30 @@ app.post(
 
 app.get('/api/ai-usage', (req, res) => res.json(usageSummary()));
 
+// ---------- Códigos QR ----------
+app.get('/api/qr', (req, res) =>
+  res.json({ local: IS_LOCAL, locations: qrSummary(toInstant(req.query.from, 0), toInstant(req.query.to, 1)) }),
+);
+app.post('/api/qr', wrap((req, res) => res.status(201).json(createPoint(String(req.body?.location_id ?? ''), req.body?.label))));
+app.put('/api/qr/:id', wrap((req, res) => res.json(updatePoint(req.params.id, req.body || {}))));
+app.get(
+  '/api/qr/:id/image.png',
+  wrap(async (req, res) => {
+    const point = getPoint(req.params.id);
+    if (req.query.download) res.attachment(`qr-${point.location}-${point.label}.png`);
+    res.type('png').send(await qrPng(point.code));
+  }),
+);
+
 // ---------- Sincronización automática ----------
 // Se comprueba cada 15 minutos si toca, así un reinicio del servidor ni la repite ni se la salta.
-// Con la base de datos vacía (primer arranque) hace la copia completa.
+// Con la base de datos vacía (primer arranque) hace la copia completa. También toca si a algún local
+// le falta el enlace para dejar reseñas, que es a donde llevan los QR.
 const RETRY_MS = 60 * 60 * 1000;
 let lastAttempt = 0;
 async function autoSync() {
   const { oldest, missing } = db
-    .prepare('SELECT MIN(last_sync) AS oldest, SUM(last_sync IS NULL) AS missing FROM locations')
+    .prepare('SELECT MIN(last_sync) AS oldest, SUM(last_sync IS NULL OR review_url IS NULL) AS missing FROM locations')
     .get();
   const due = missing > 0 || Date.now() - Date.parse(oldest) >= SYNC_EVERY_HOURS * 3600 * 1000;
   if (!due || Date.now() - lastAttempt < RETRY_MS) return;

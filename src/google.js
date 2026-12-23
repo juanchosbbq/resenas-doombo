@@ -59,11 +59,16 @@ export async function getAccountName() {
   return accounts[0].name; // "accounts/123..."
 }
 
-export async function getLocationTitle(locationId) {
+// Nombre de la ficha y enlace público para dejar una reseña.
+export async function getLocationInfo(locationId) {
   const loc = await api(
-    `https://mybusinessbusinessinformation.googleapis.com/v1/locations/${locationId}?readMask=name,title`,
+    `https://mybusinessbusinessinformation.googleapis.com/v1/locations/${locationId}?readMask=name,title,metadata`,
   );
-  return loc.title;
+  const { newReviewUri, placeId } = loc.metadata || {};
+  const reviewUrl =
+    newReviewUri ||
+    (placeId ? `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}` : null);
+  return { title: loc.title, reviewUrl };
 }
 
 // Recorre las reseñas de una ficha, de la más reciente a la más antigua.

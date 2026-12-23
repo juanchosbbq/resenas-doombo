@@ -44,6 +44,22 @@ db.exec(`
     keywords      TEXT DEFAULT ''
   );
 
+  CREATE TABLE IF NOT EXISTS qr_points (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    location_id   TEXT NOT NULL REFERENCES locations(id),
+    label         TEXT NOT NULL,             -- zona: Mesas, Barra, Ticket…
+    code          TEXT NOT NULL UNIQUE,      -- va impreso en el QR (/q/código): no se cambia nunca
+    active        INTEGER NOT NULL DEFAULT 1,
+    created_at    TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS qr_scans (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    point_id      INTEGER NOT NULL REFERENCES qr_points(id),
+    scanned_at    TEXT NOT NULL              -- solo la hora: nada de quien escanea
+  );
+  CREATE INDEX IF NOT EXISTS qr_scans_point_time ON qr_scans(point_id, scanned_at);
+
   CREATE TABLE IF NOT EXISTS topic_reports (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     location_id   TEXT NOT NULL REFERENCES locations(id),
@@ -54,6 +70,11 @@ db.exec(`
     report        TEXT NOT NULL              -- JSON con resumen y temas
   );
 `);
+
+// Columna añadida después de crear las primeras bases de datos: enlace para dejar una reseña.
+if (!db.prepare('PRAGMA table_info(locations)').all().some((c) => c.name === 'review_url')) {
+  db.exec('ALTER TABLE locations ADD COLUMN review_url TEXT');
+}
 
 const upsertLoc = db.prepare(
   `INSERT INTO locations (id, short) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET short = excluded.short`,

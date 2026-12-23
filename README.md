@@ -7,8 +7,8 @@ Locales del piloto: Las Tablas, Valladolid, San Leopoldo y Chamberí.
 Prioridades:
 
 1. Gestión de reseñas: las reseñas de Google de todos los locales en un panel, con filtros y respuestas.
-2. Atribución: un QR por empleado y cruce de cada reseña con quien la consiguió.
-3. Motivación: objetivos, ranking, puntos y recompensas.
+2. QR por local y zona para conseguir más reseñas. No por empleado: ver "Normas de Google" en el contexto.
+3. Motivación del equipo con métricas de calidad, sin cuotas ni premios por número de reseñas (por definir).
 4. Comparativa entre locales para decidir si ampliar.
 
 Estado: **panel de reseñas (prioridad 1) en marcha en local**. El contexto está en
@@ -29,6 +29,9 @@ Qué hace:
   (reseñas frente al mes anterior, media, 1–3★, % respondidas, tiempo de respuesta y pendientes), evolución
   mes a mes de cada local (reseñas, nota media y % respondidas) y análisis con IA de los temas de las
   reseñas negativas de un periodo, con sugerencias para el encargado y citas textuales.
+
+- **Códigos QR** por local y zona (mesas, barra, ticket…): llevan directo a dejar la reseña en Google y
+  cuentan los escaneos. No se asocian a empleados ni guardan datos de quien escanea.
 
 ### Arrancarlo en este ordenador
 
@@ -66,10 +69,14 @@ El servicio se despliega desde `main` y guarda la base de datos en un disco mont
 | `APP_PASSWORD` | Contraseña del panel (mínimo 12 caracteres; el usuario da igual). |
 | `DB_PATH=/data/resenas.db` | Base de datos en el disco persistente. |
 | `SYNC_EVERY_HOURS=24` | Sincronización automática con Google. |
+| `PUBLIC_URL` | Opcional: dirección que llevan los QR. Por defecto, el dominio de Railway. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | Acceso a las reseñas. |
 | `ANTHROPIC_API_KEY` | Opcional: funciones con IA. |
 
 La nube y tu ordenador tienen bases de datos distintas: las reseñas y respuestas coinciden porque vienen
 de Google, pero los borradores, los ajustes por local, los análisis y el gasto de la IA son de cada una.
+
+**Antes de imprimir los QR**, decide el dominio: el QR lleva impresa la dirección del panel. Si luego cambia
+o se borra la base de datos de la nube, los QR impresos dejan de funcionar. Imprime siempre los de la nube.
 
 Las credenciales y la base de datos nunca se suben al repositorio (ver `.gitignore`).

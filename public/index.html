@@ -27,6 +27,7 @@
     <nav class="tabs" aria-label="Secciones">
       <a href="#resenas" class="tab" data-view="resenas">Reseñas</a>
       <a href="#seguimiento" class="tab" data-view="seguimiento">Seguimiento</a>
+      <a href="#qr" class="tab" data-view="qr">Códigos QR</a>
     </nav>
     <div class="grill" aria-hidden="true"></div>
   </header>
@@ -89,6 +90,15 @@
     </div>
     <div class="usage-box" id="usage-box"></div>
     <p class="muted note-line">Estimación con las tarifas públicas de la API de Anthropic, en dólares. La factura real está en console.anthropic.com, donde también puedes fijar un límite de gasto mensual.</p>
+  </main>
+
+  <main id="view-qr" hidden>
+    <div class="section-title"><p class="kicker">Códigos QR por local</p></div>
+    <p class="qr-alert" id="qr-local" hidden>Estás en el panel de tu ordenador: estos QR solo funcionan aquí. Para imprimir, usa los del panel de la nube.</p>
+    <div class="filter-row compare-dates"><div id="q-dates"></div></div>
+    <p class="muted note-line">Los escaneos se cuentan con certeza (el mismo móvil, una vez cada 10 minutos). Las reseñas son todas las nuevas del local en el periodo: Google no dice cuáles vienen de un QR.</p>
+    <div id="qr-list" class="qr-list"></div>
+    <p class="muted note-line">Normas de Google: ofrece el QR a todos los clientes por igual, sin nada a cambio y sin pedir una nota concreta.</p>
   </main>
 
   <main id="view-resenas">
@@ -170,11 +180,37 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-qr">
+    <form method="dialog">
+      <h2 id="qr-title"></h2>
+      <img id="qr-img" class="qr-img" alt="Código QR">
+      <p class="muted"><a id="qr-url" target="_blank" rel="noopener noreferrer"></a></p>
+      <div class="dlg-actions">
+        <button value="cancel" class="btn btn-ghost">Cerrar</button>
+        <a class="btn btn-primary" id="qr-download">Descargar PNG</a>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-point">
+    <form method="dialog" id="point-form">
+      <h2 id="point-title"></h2>
+      <label>Nombre de la zona
+        <input name="label" maxlength="40" required placeholder="Mesas, Barra, Ticket…">
+      </label>
+      <div class="dlg-actions">
+        <button type="button" class="btn btn-ghost" id="point-cancel">Cancelar</button>
+        <button value="ok" class="btn btn-primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" hidden></div>
 
   <div class="chart-tip" id="chart-tip" role="tooltip" hidden></div>
 
   <script src="app.js" type="module"></script>
   <script src="tracking.js" type="module"></script>
+  <script src="qr.js" type="module"></script>
 </body>
 </html>

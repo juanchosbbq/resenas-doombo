@@ -20,8 +20,18 @@ Lo más importante es la **gestión de las reseñas**:
    responderlas (con respuesta sugerida que una persona revisa). **Hecho** (panel, noviembre 2026).
 2. **Seguimiento y comparativa por local**: evolución de nota y volumen, ritmo de respuesta,
    pendientes y temas de las quejas. Desde el 18/11/2026 va por delante de la parte de empleados.
-3. Atribuir reseñas a empleados (QR por empleado; cruce por hora o por nombre del cliente).
-4. Motivación: objetivos, ranking, puntos y recompensas.
+3. **QR por local y zona** que llevan a dejar la reseña y cuentan escaneos. Decidido el 23/12/2026 en
+   lugar del QR por empleado (ver "Normas de Google").
+4. Motivación del equipo: por definir, con métricas de calidad (nota del local, respuestas a tiempo,
+   menos quejas), no con número de reseñas por persona.
+
+## Normas de Google
+Consultadas el 23/12/2026 a través de resúmenes de buscador; falta leer la página original:
+https://support.google.com/contributionpolicy/answer/7400114
+- Prohibido pedir al personal un número determinado de reseñas.
+- Según la prensa del sector (abril de 2026), tampoco se puede pedir que el cliente nombre a un empleado
+  ni presionarle en el local.
+- Prohibido ofrecer algo a cambio de una reseña o pedirla solo a los clientes contentos.
 
 ## Reglas
 - Funciones propias: no copiar el diseño, los textos, el nombre ni el código de Joombo.
