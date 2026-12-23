@@ -1,0 +1,29 @@
+/* Cartel imprimible. Todo el cartel se mide en --u (1 % de su ancho), así vale para A6, A5 y A4. */
+.poster-tools { max-width: 1080px; margin: 0 auto; padding: var(--space-6) var(--space-4); display: grid; gap: var(--space-3); }
+main.sheet {
+  max-width: none; padding: 0; margin: 0 auto var(--space-8); display: grid; background: var(--blanco);
+  outline: 1px solid var(--gris-claro); width: var(--sheet-w); height: var(--sheet-h);
+  grid-template-columns: repeat(var(--cols), 1fr); grid-template-rows: repeat(var(--rows), 1fr);
+}
+.sheet[data-size="a6"] { --sheet-w: 210mm; --sheet-h: 297mm; --cols: 2; --rows: 2; --u: 1.05mm; }
+.sheet[data-size="a5"] { --sheet-w: 297mm; --sheet-h: 210mm; --cols: 2; --rows: 1; --u: 1.485mm; }
+.sheet[data-size="a4"] { --sheet-w: 210mm; --sheet-h: 297mm; --cols: 1; --rows: 1; --u: 2.1mm; }
+.poster {
+  overflow: hidden; outline: 1px dashed var(--gris-claro); outline-offset: -.5px; text-align: center;
+  padding: calc(6 * var(--u)); display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+}
+.poster img.logo { height: calc(17 * var(--u)); }
+.poster h2 { font-size: calc(17 * var(--u)); line-height: .95; color: var(--negro); overflow-wrap: anywhere; }
+.poster p { margin: 0; }
+.poster .lead { font-weight: 600; font-size: calc(5 * var(--u)); line-height: 1.25; }
+.poster .frame { border: calc(1 * var(--u)) solid var(--rojo-brasa); line-height: 0; }
+.poster .frame img { width: calc(54 * var(--u)); height: calc(54 * var(--u)); }
+.poster .how { font-family: var(--font-display); font-size: calc(6.5 * var(--u)); line-height: 1; letter-spacing: .04em; text-transform: uppercase; color: var(--rojo-brasa); }
+.poster .url { font-size: calc(2.8 * var(--u)); color: var(--gris-legal); overflow-wrap: anywhere; }
+
+@media screen and (max-width: 1150px) { body { overflow-x: auto; } }
+@media print {
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .poster-tools { display: none; }
+  main.sheet { outline: 0; margin: 0; break-inside: avoid; }
+}
