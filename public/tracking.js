@@ -43,9 +43,10 @@ const state = { compare: [], loc: null, monthly: [], loaded: false };
 
 // ---------- Navegación entre vistas ----------
 function showView() {
-  const view = location.hash === '#seguimiento' ? 'seguimiento' : 'resenas';
+  const view = ['#seguimiento', '#qr'].includes(location.hash) ? location.hash.slice(1) : 'resenas';
   $('#view-resenas').hidden = view !== 'resenas';
   $('#view-seguimiento').hidden = view !== 'seguimiento';
+  $('#view-qr').hidden = view !== 'qr';
   document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-current', t.dataset.view === view ? 'page' : 'false'));
   if (view === 'seguimiento' && !state.loaded) loadTracking();
   else if (view === 'seguimiento') renderCharts();

@@ -27,6 +27,12 @@ export const PORT = Number(process.env.PORT || 3000);
 export const HOST = process.env.HOST || '127.0.0.1';
 export const APP_PASSWORD = process.env.APP_PASSWORD || '';
 export const IS_LOCAL = HOST === '127.0.0.1' || HOST === 'localhost';
+// Dirección que llevan impresa los QR. En Railway sale sola del dominio del servicio; con un dominio
+// propio hay que definir PUBLIC_URL (p. ej. https://resenas.ejemplo.com) antes de imprimirlos.
+export const PUBLIC_URL = (
+  process.env.PUBLIC_URL ||
+  (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT}`)
+).replace(/\/+$/, '');
 // Sincronización automática con Google cada N horas (0 = solo a mano, que es lo normal en local).
 export const SYNC_EVERY_HOURS = Number(process.env.SYNC_EVERY_HOURS || 0);
 
