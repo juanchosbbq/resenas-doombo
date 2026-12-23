@@ -71,10 +71,16 @@ db.exec(`
   );
 `);
 
-// Columna añadida después de crear las primeras bases de datos: enlace para dejar una reseña.
-if (!db.prepare('PRAGMA table_info(locations)').all().some((c) => c.name === 'review_url')) {
-  db.exec('ALTER TABLE locations ADD COLUMN review_url TEXT');
-}
+// Columnas añadidas después de crear las primeras bases de datos:
+// - review_url: enlace para dejar una reseña.
+// - read_only: local que todavía se gestiona en Joombo. Se ve, pero desde aquí ni se responde ni tiene QR.
+const locationColumns = db.prepare('PRAGMA table_info(locations)').all().map((c) => c.name);
+if (!locationColumns.includes('review_url')) db.exec('ALTER TABLE locations ADD COLUMN review_url TEXT');
+if (!locationColumns.includes('read_only')) db.exec('ALTER TABLE locations ADD COLUMN read_only INTEGER NOT NULL DEFAULT 0');
+
+// Se marca en la propia base de datos que ya se han buscado las demás fichas de la cuenta.
+export const locationsDiscovered = () => db.prepare('PRAGMA user_version').get().user_version >= 1;
+export const markLocationsDiscovered = () => db.exec('PRAGMA user_version = 1');
 
 const upsertLoc = db.prepare(
   `INSERT INTO locations (id, short) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET short = excluded.short`,

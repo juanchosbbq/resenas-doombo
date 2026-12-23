@@ -59,6 +59,28 @@ export async function getAccountName() {
   return accounts[0].name; // "accounts/123..."
 }
 
+// Todas las fichas de la cuenta que siguen abiertas.
+export async function listLocations(accountName) {
+  const found = [];
+  let pageToken = '';
+  do {
+    const qs = new URLSearchParams({ readMask: 'name,title,storefrontAddress,openInfo', pageSize: '100' });
+    if (pageToken) qs.set('pageToken', pageToken);
+    const page = await api(`https://mybusinessbusinessinformation.googleapis.com/v1/${accountName}/locations?${qs}`);
+    for (const l of page.locations || []) {
+      if (l.openInfo?.status === 'CLOSED_PERMANENTLY') continue;
+      const a = l.storefrontAddress || {};
+      found.push({
+        id: l.name.split('/').pop(),
+        title: l.title || '',
+        address: [...(a.addressLines || []), a.locality].filter(Boolean).join(' '),
+      });
+    }
+    pageToken = page.nextPageToken || '';
+  } while (pageToken);
+  return found;
+}
+
 // Nombre de la ficha y enlace público para dejar una reseña.
 export async function getLocationInfo(locationId) {
   const loc = await api(

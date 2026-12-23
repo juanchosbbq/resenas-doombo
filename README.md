@@ -2,7 +2,8 @@
 
 Herramienta interna para gestionar las reseñas de Google de los locales y motivar al equipo a conseguirlas.
 
-Locales del piloto: Las Tablas, Valladolid, San Leopoldo y Chamberí.
+Locales del piloto: Las Tablas, Valladolid, San Leopoldo y Chamberí. Los otros 6, que usan Joombo, se ven
+en **solo lectura**: se responden en Joombo y no tienen QR propios, para no pisarse.
 
 Prioridades:
 
@@ -18,14 +19,14 @@ Estado: **panel de reseñas (prioridad 1) en marcha en local**. El contexto est�
 
 Qué hace:
 
-- Copia de Google las reseñas de los cuatro locales a una base de datos local (`data/resenas.db`).
+- Copia de Google las reseñas de todos los locales de la cuenta a una base de datos local (`data/resenas.db`).
 - Una tarjeta por local con la nota, el total, las reseñas de los últimos 30 días y las que faltan por responder.
 - Lista con filtros por local, periodo, estado (respondida o no), estrellas, con o sin texto y búsqueda,
   y exportación a CSV (se abre bien en Excel).
 - Respuesta a cada reseña: escribirla a mano o pedir una **sugerencia a la IA** (Claude), guardarla como
   borrador y **publicarla en Google solo tras confirmarlo**. La IA nunca publica sola.
 - Ajustes de respuesta por local: indicaciones para la IA, correo de contacto, palabras clave y firma.
-- **Seguimiento** (pestaña de la cabecera): comparativa de los cuatro locales en los últimos 30 días
+- **Seguimiento** (pestaña de la cabecera): comparativa de los locales en los últimos 30 días
   (reseñas frente al mes anterior, media, 1–3★, % respondidas, tiempo de respuesta y pendientes), evolución
   mes a mes de cada local (reseñas, nota media y % respondidas) y análisis con IA de los temas de las
   reseñas negativas de un periodo, con sugerencias para el encargado y citas textuales.

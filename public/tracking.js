@@ -92,7 +92,7 @@ function renderCompare() {
   const rows = state.compare
     .map(
       (l) => `<tr data-loc="${l.id}" class="${l.id === state.loc ? 'is-selected' : ''}" tabindex="0">
-        <th scope="row">${esc(l.short)}</th>
+        <th scope="row">${esc(l.short)}${l.readOnly ? ' <span class="pill pill-neutral">Joombo</span>' : ''}</th>
         <td class="n big">${num(l.googleAverage, 1)}</td>
         <td class="n">${num(l.period.count)}${delta(l.period.count, l.prev)}</td>
         <td class="n">${num(l.period.avg, 2)}</td>

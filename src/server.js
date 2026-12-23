@@ -1,6 +1,6 @@
 // Servidor del panel de reseñas.
 import express from 'express';
-import { db } from './db.js';
+import { db, locationsDiscovered } from './db.js';
 import { APP_PASSWORD, HOST, IS_LOCAL, PORT, PUBLIC_DIR, SYNC_EVERY_HOURS } from './config.js';
 import { MIN_PASSWORD_LENGTH, requirePassword, sameOriginOnly } from './security.js';
 import { putReply } from './google.js';
@@ -90,18 +90,18 @@ function buildFilter(q) {
 }
 
 const REVIEW_COLUMNS = `r.id, r.location_id, l.short AS location, r.reviewer, r.stars, r.comment,
-  r.create_time, r.update_time, r.reply, r.reply_time, r.draft, r.draft_source`;
+  r.create_time, r.update_time, r.reply, r.reply_time, r.draft, r.draft_source, l.read_only`;
 
 // ---------- API ----------
 app.get('/api/locations', (req, res) => {
   const rows = db
     .prepare(
-      `SELECT l.id, l.short, l.title, l.average, l.total, l.last_sync,
+      `SELECT l.id, l.short, l.title, l.average, l.total, l.last_sync, l.read_only,
         (SELECT COUNT(*) FROM reviews r WHERE r.location_id = l.id AND r.reply IS NULL) AS pending,
         (SELECT COUNT(*) FROM reviews r WHERE r.location_id = l.id AND r.reply IS NULL AND r.stars <= 3) AS pending_low,
         (SELECT COUNT(*) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', '-30 days')) AS last30,
         (SELECT ROUND(AVG(stars), 2) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', '-30 days')) AS avg30
-       FROM locations l ORDER BY l.short`,
+       FROM locations l ORDER BY l.read_only, l.short`,
     )
     .all();
   res.json(rows);
@@ -149,7 +149,7 @@ app.post(
   }),
 );
 
-const getReview = db.prepare(`SELECT r.*, l.short, l.title FROM reviews r JOIN locations l ON l.id = r.location_id WHERE r.id = ?`);
+const getReview = db.prepare(`SELECT r.*, l.short, l.title, l.read_only FROM reviews r JOIN locations l ON l.id = r.location_id WHERE r.id = ?`);
 const getSettings = db.prepare('SELECT * FROM reply_settings WHERE location_id = ?');
 
 function reviewOr404(id) {
@@ -158,10 +158,17 @@ function reviewOr404(id) {
   return review;
 }
 
+// Los locales en solo lectura se responden en Joombo: así no se pisan dos respuestas en Google.
+function writableReview(id) {
+  const review = reviewOr404(id);
+  if (review.read_only) throw Object.assign(new Error('Este local está en solo lectura: se responde desde Joombo.'), { status: 403 });
+  return review;
+}
+
 app.post(
   '/api/reviews/:id/suggest',
   wrap(async (req, res) => {
-    const review = reviewOr404(req.params.id);
+    const review = writableReview(req.params.id);
     const { text, costUsd } = await suggestReply(review, review, getSettings.get(review.location_id));
     db.prepare("UPDATE reviews SET draft = ?, draft_source = 'ia' WHERE id = ?").run(text, review.id);
     res.json({ draft: text, costUsd });
@@ -171,7 +178,7 @@ app.post(
 app.put(
   '/api/reviews/:id/draft',
   wrap(async (req, res) => {
-    reviewOr404(req.params.id);
+    writableReview(req.params.id);
     const text = String(req.body?.draft ?? '').trim();
     db.prepare("UPDATE reviews SET draft = ?, draft_source = CASE WHEN ? = '' THEN NULL ELSE 'manual' END WHERE id = ?").run(
       text || null,
@@ -186,7 +193,7 @@ app.put(
 app.post(
   '/api/reviews/:id/publish',
   wrap(async (req, res) => {
-    const review = reviewOr404(req.params.id);
+    const review = writableReview(req.params.id);
     const text = String(req.body?.text ?? '').trim();
     if (!text) return res.status(400).json({ error: 'La respuesta está vacía.' });
     if (text.length > 4000) return res.status(400).json({ error: 'La respuesta supera los 4.000 caracteres.' });
@@ -296,14 +303,14 @@ app.get(
 // ---------- Sincronización automática ----------
 // Se comprueba cada 15 minutos si toca, así un reinicio del servidor ni la repite ni se la salta.
 // Con la base de datos vacía (primer arranque) hace la copia completa. También toca si a algún local
-// le falta el enlace para dejar reseñas, que es a donde llevan los QR.
+// le falta el enlace para dejar reseñas (a donde llevan los QR) o si faltan por buscar otras fichas.
 const RETRY_MS = 60 * 60 * 1000;
 let lastAttempt = 0;
 async function autoSync() {
   const { oldest, missing } = db
     .prepare('SELECT MIN(last_sync) AS oldest, SUM(last_sync IS NULL OR review_url IS NULL) AS missing FROM locations')
     .get();
-  const due = missing > 0 || Date.now() - Date.parse(oldest) >= SYNC_EVERY_HOURS * 3600 * 1000;
+  const due = missing > 0 || !locationsDiscovered() || Date.now() - Date.parse(oldest) >= SYNC_EVERY_HOURS * 3600 * 1000;
   if (!due || Date.now() - lastAttempt < RETRY_MS) return;
   lastAttempt = Date.now();
   try {

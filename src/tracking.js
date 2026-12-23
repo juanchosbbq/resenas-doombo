@@ -53,7 +53,7 @@ export function compare(from, to, prevFrom, prevTo) {
   if (start != null && prevFrom && prevTo) prev = { from: prevFrom, to: prevTo };
   else if (start != null) prev = { from: new Date(start - (end - start)).toISOString(), to: fromIso };
 
-  const locations = db.prepare('SELECT id, short, average, total, last_sync FROM locations ORDER BY short').all();
+  const locations = db.prepare('SELECT id, short, average, total, last_sync, read_only FROM locations ORDER BY read_only, short').all();
   const pendingStmt = db.prepare(
     'SELECT COUNT(*) AS total, SUM(stars <= 3) AS low FROM reviews WHERE location_id = ? AND reply IS NULL',
   );
@@ -62,6 +62,7 @@ export function compare(from, to, prevFrom, prevTo) {
     return {
       id: l.id,
       short: l.short,
+      readOnly: Boolean(l.read_only),
       googleAverage: l.average,
       googleTotal: l.total,
       period: summarize(byLocationBetween.all(l.id, fromIso, toIso)),

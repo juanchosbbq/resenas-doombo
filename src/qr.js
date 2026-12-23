@@ -28,7 +28,9 @@ function cleanLabel(value) {
 }
 
 export function createPoint(locationId, label) {
-  if (!LOCATIONS.some((l) => l.id === locationId)) throw fail(404, 'Local no encontrado');
+  const loc = db.prepare('SELECT read_only FROM locations WHERE id = ?').get(locationId);
+  if (!loc) throw fail(404, 'Local no encontrado');
+  if (loc.read_only) throw fail(403, 'Este local usa los QR de Joombo.');
   const { lastInsertRowid } = insertPoint.run(locationId, cleanLabel(label), newCode(), new Date().toISOString());
   return pointById.get(lastInsertRowid);
 }
@@ -74,7 +76,7 @@ export function qrSummary(from, to) {
     .prepare(
       `SELECT l.id, l.short, l.review_url,
          (SELECT COUNT(*) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= ? AND r.create_time < ?) AS reviews
-       FROM locations l ORDER BY l.short`,
+       FROM locations l WHERE l.read_only = 0 ORDER BY l.short`,
     )
     .all(lo, hi);
   return locations.map((l) => {
