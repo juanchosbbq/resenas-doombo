@@ -36,7 +36,7 @@
     <div class="section-title">
       <p class="kicker" id="compare-kicker">Comparativa · Últimos 30 días</p>
     </div>
-    <div class="filter-row compare-dates"><div id="c-dates"></div></div>
+    <div class="filter-row compare-dates"><div id="c-dates"></div><span class="spacer"></span><a class="btn btn-ghost" id="btn-compare-csv" href="/api/tracking/compare.csv">Descargar comparativa</a></div>
     <div class="table-wrap">
       <table class="data-table" id="compare-table"></table>
     </div>
@@ -46,6 +46,7 @@
       <p class="kicker">Evolución · últimos 12 meses</p>
     </div>
     <div class="filter-group" id="t-loc" role="group" aria-label="Local"></div>
+    <p class="note-line"><a class="link-btn" href="/api/tracking/monthly.csv">Descargar la evolución de todos los locales</a></p>
     <div class="charts">
       <figure class="chart-card">
         <figcaption><span class="chart-title">Reseñas al mes</span>
@@ -137,7 +138,7 @@
         <div class="filter-group" id="f-stars" role="group" aria-label="Estrellas"></div>
         <span class="spacer"></span>
         <span class="muted" id="result-count"></span>
-        <a class="btn btn-ghost" id="btn-csv" href="#">Exportar CSV</a>
+        <a class="btn btn-ghost" id="btn-csv" href="#">Descargar reseñas</a>
       </div>
     </section>
 

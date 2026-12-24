@@ -76,6 +76,7 @@ async function loadCompare() {
     q.set('prevFrom', prevFrom);
     q.set('prevTo', prevTo);
   }
+  $('#btn-compare-csv').href = `/api/tracking/compare.csv?${q}`;
   const data = await api(`/api/tracking/compare?${q}`);
   state.compare = data.locations;
   state.compareRange = data.range;
