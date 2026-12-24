@@ -20,9 +20,10 @@ const state = { compare: [], loc: null, monthly: [], loaded: false };
 
 // ---------- Navegación entre vistas ----------
 function showView() {
-  const view = ['#seguimiento', '#qr', '#accesos'].includes(location.hash) ? location.hash.slice(1) : 'resenas';
+  const view = ['#seguimiento', '#equipos', '#qr', '#accesos'].includes(location.hash) ? location.hash.slice(1) : 'resenas';
   $('#view-resenas').hidden = view !== 'resenas';
   $('#view-seguimiento').hidden = view !== 'seguimiento';
+  $('#view-equipos').hidden = view !== 'equipos';
   $('#view-qr').hidden = view !== 'qr';
   $('#view-accesos').hidden = view !== 'accesos';
   document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-current', t.dataset.view === view ? 'page' : 'false'));
