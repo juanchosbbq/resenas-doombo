@@ -31,6 +31,8 @@ Qué hace:
   mes a mes de cada local (reseñas, nota media y % respondidas) y análisis con IA de los temas de las
   reseñas negativas de un periodo, con sugerencias para el encargado y citas textuales.
 
+- **Descargas** para Excel (CSV): las reseñas filtradas, la comparativa del periodo y la evolución mensual de
+  todos los locales.
 - **Códigos QR** por local y zona (mesas, barra, ticket…): llevan directo a dejar la reseña en Google y
   cuentan los escaneos. No se asocian a empleados ni guardan datos de quien escanea.
   Cada uno tiene su cartel listo para imprimir (mesa, barra o pared).

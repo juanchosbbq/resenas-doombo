@@ -8,6 +8,7 @@ import { syncAll } from './sync.js';
 import { AiNotConfiguredError, analyzeComplaints, MAX_TOPIC_REVIEWS, suggestReply } from './ai.js';
 import { compare, monthly, negativeReviews } from './tracking.js';
 import { usageSummary } from './usage.js';
+import { sendCsv } from './csv.js';
 import { createPoint, getPoint, handleScan, qrPng, qrSummary, updatePoint } from './qr.js';
 
 if (!IS_LOCAL && APP_PASSWORD.length < MIN_PASSWORD_LENGTH) {
@@ -129,17 +130,12 @@ app.get('/api/reviews.csv', (req, res) => {
        ${sql} ORDER BY r.create_time DESC`,
     )
     .all(...params);
-  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const header = ['Fecha', 'Local', 'Autor', 'Estrellas', 'Reseña', 'Respuesta', 'Fecha respuesta'];
-  const lines = rows.map((r) =>
-    [r.create_time.slice(0, 10), r.location, r.reviewer, r.stars, r.comment, r.reply, r.reply_time?.slice(0, 10)]
-      .map(cell)
-      .join(';'),
+  sendCsv(
+    res,
+    'resenas',
+    ['Fecha', 'Local', 'Autor', 'Estrellas', 'Reseña', 'Respuesta', 'Fecha respuesta'],
+    rows.map((r) => [r.create_time.slice(0, 10), r.location, r.reviewer, r.stars, r.comment, r.reply, r.reply_time?.slice(0, 10)]),
   );
-  res
-    .set('Content-Type', 'text/csv; charset=utf-8')
-    .set('Content-Disposition', `attachment; filename="resenas-${new Date().toISOString().slice(0, 10)}.csv"`)
-    .send('﻿' + [header.map(cell).join(';'), ...lines].join('\r\n')); // BOM y ';' para Excel en español
 });
 
 app.post(
@@ -230,16 +226,44 @@ function locationOr404(id) {
 }
 
 // Sin `from` ni `to` compara todo el histórico (el navegador manda siempre el periodo elegido).
-app.get('/api/tracking/compare', (req, res) =>
-  res.json(
-    compare(
-      toInstant(req.query.from, 0),
-      toInstant(req.query.to, 1),
-      toInstant(req.query.prevFrom, 0),
-      toInstant(req.query.prevTo, 1),
+const compareFrom = (q) =>
+  compare(toInstant(q.from, 0), toInstant(q.to, 1), toInstant(q.prevFrom, 0), toInstant(q.prevTo, 1));
+app.get('/api/tracking/compare', (req, res) => res.json(compareFrom(req.query)));
+
+// Descargas de seguimiento: siempre con todos los locales.
+const managedIn = (readOnly) => (readOnly ? 'Joombo' : 'Panel');
+const percent = (rate) => (rate == null ? null : rate * 100);
+const madridDay = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }); // AAAA-MM-DD
+
+app.get('/api/tracking/compare.csv', (req, res) => {
+  const { range, locations } = compareFrom(req.query);
+  const from = range.from ? madridDay(Date.parse(range.from)) : 'Todo';
+  const to = madridDay(Date.parse(range.to) - 1);
+  sendCsv(
+    res,
+    'comparativa-locales',
+    ['Local', 'Se gestiona en', 'Desde', 'Hasta', 'Nota en Google', 'Total en Google', 'Reseñas del periodo',
+      'Reseñas del periodo anterior', 'Media del periodo', 'De 1-3 estrellas', 'De 4-5 estrellas', '% respondidas',
+      'Horas hasta responder (mediana)', 'Sin responder (total)', 'Sin responder de 1-3 estrellas'],
+    locations.map((l) => [l.short, managedIn(l.readOnly), from, to, l.googleAverage, l.googleTotal, l.period.count,
+      l.prev?.count, l.period.avg, l.period.neg, l.period.pos, percent(l.period.replyRate), l.period.medianHours,
+      l.pending, l.pendingLow]),
+  );
+});
+
+app.get('/api/tracking/monthly.csv', (req, res) => {
+  const locations = db.prepare('SELECT id, short, read_only FROM locations ORDER BY read_only, short').all();
+  sendCsv(
+    res,
+    'evolucion-locales',
+    ['Mes', 'Local', 'Se gestiona en', 'Reseñas', 'Media', 'De 1-3 estrellas', 'De 4-5 estrellas', 'Respondidas',
+      '% respondidas', 'Horas hasta responder (mediana)'],
+    locations.flatMap((l) =>
+      monthly(l.id, 12).map((m) => [m.month, l.short, managedIn(l.read_only), m.count, m.avg, m.neg, m.pos, m.replied,
+        percent(m.replyRate), m.medianHours]),
     ),
-  ),
-);
+  );
+});
 
 app.get(
   '/api/tracking/:loc/monthly',
