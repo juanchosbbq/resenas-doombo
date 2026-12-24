@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · Reseñas Juancho's BBQ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="login">
+    <img src="/img/juanchos-logo-negro.png" alt="Juancho's BBQ">
+    <h1>Reseñas</h1>
+    <form id="login">
+      <label>Usuario <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Contraseña <input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="qr-alert" id="error" role="alert" hidden></p>
+      <button class="btn btn-primary">Entrar</button>
+    </form>
+    <p class="muted">¿No recuerdas la contraseña? Pide una nueva al administrador del panel.</p>
+  </main>
+  <script type="module">
+    const form = document.querySelector('#login');
+    const error = document.querySelector('#error');
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const btn = form.querySelector('button');
+      btn.disabled = true;
+      error.hidden = true;
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        });
+        if (res.ok) return location.replace(`/${location.hash}`);
+        throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
+      } catch (e) {
+        error.textContent = e.message;
+        error.hidden = false;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

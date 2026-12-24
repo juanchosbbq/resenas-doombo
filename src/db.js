@@ -60,6 +60,25 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS qr_scans_point_time ON qr_scans(point_id, scanned_at);
 
+  CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT NOT NULL UNIQUE,      -- siempre en minúsculas
+    password_hash TEXT NOT NULL,             -- sal:scrypt
+    can_publish   INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT NOT NULL,
+    last_login    TEXT
+  );
+  CREATE TABLE IF NOT EXISTS user_locations (
+    user_id       INTEGER NOT NULL REFERENCES users(id),
+    location_id   TEXT NOT NULL REFERENCES locations(id),
+    PRIMARY KEY (user_id, location_id)
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    key           TEXT PRIMARY KEY,          -- resumen del identificador, nunca el identificador
+    user_id       INTEGER REFERENCES users(id), -- NULL = administrador
+    expires_at    INTEGER NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS topic_reports (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     location_id   TEXT NOT NULL REFERENCES locations(id),
@@ -81,6 +100,11 @@ if (!locationColumns.includes('read_only')) db.exec('ALTER TABLE locations ADD C
 // Se marca en la propia base de datos que ya se han buscado las demás fichas de la cuenta.
 export const locationsDiscovered = () => db.prepare('PRAGMA user_version').get().user_version >= 1;
 export const markLocationsDiscovered = () => db.exec('PRAGMA user_version = 1');
+
+// Quién publicó cada respuesta desde el panel.
+if (!db.prepare('PRAGMA table_info(reviews)').all().some((c) => c.name === 'published_by')) {
+  db.exec('ALTER TABLE reviews ADD COLUMN published_by TEXT');
+}
 
 const upsertLoc = db.prepare(
   `INSERT INTO locations (id, short) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET short = excluded.short`,

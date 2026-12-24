@@ -1,48 +1,61 @@
-// Protección del panel cuando se publica en internet: contraseña compartida, freno a quien
-// prueba contraseñas y rechazo de peticiones que vengan de otras webs.
-import crypto from 'node:crypto';
+// Protección del panel cuando se publica en internet: inicio de sesión, freno a quien prueba
+// contraseñas y rechazo de peticiones que vengan de otras webs.
+import { LOCAL_ADMIN, login, logout, userFromSession } from './users.js';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILURES = 10;
+const COOKIE = 'sesion';
 export const MIN_PASSWORD_LENGTH = 12;
 
-const digest = (s) => crypto.createHash('sha256').update(s).digest();
-
-// HTTP Basic: el usuario da igual, solo se comprueba la contraseña.
-export function requirePassword(password) {
-  const expected = digest(password);
-  const failures = new Map(); // ip -> { count, until }
-
-  return (req, res, next) => {
-    const now = Date.now();
-    const entry = failures.get(req.ip);
-    if (entry && entry.until <= now) failures.delete(req.ip);
-    else if (entry && entry.count >= MAX_FAILURES) {
-      return res
-        .set('Retry-After', String(Math.ceil((entry.until - now) / 1000)))
-        .status(429)
-        .send('Demasiados intentos. Espera unos minutos.');
-    }
-
-    const [scheme, b64 = ''] = (req.headers.authorization || '').split(' ');
-    if (scheme.toLowerCase() === 'basic') {
-      const given = Buffer.from(b64, 'base64').toString().split(':').slice(1).join(':');
-      if (crypto.timingSafeEqual(digest(given), expected)) {
-        failures.delete(req.ip);
-        return next();
-      }
-      if (failures.size > 5000) for (const [ip, f] of failures) if (f.until <= now) failures.delete(ip);
-      failures.set(req.ip, { count: (failures.get(req.ip)?.count || 0) + 1, until: now + WINDOW_MS });
-    }
-    res
-      .set('WWW-Authenticate', 'Basic realm="Resenas", charset="UTF-8"')
-      .status(401)
-      .send('Acceso restringido');
-  };
+function sessionToken(req) {
+  for (const part of (req.headers.cookie || '').split(';')) {
+    const [name, value] = part.trim().split('=');
+    if (name === COOKIE) return value;
+  }
+  return null;
 }
 
-// El navegador reenvía la contraseña guardada aunque la petición la lance otra web. Las acciones
-// (publicar, sincronizar, gastar IA) solo se aceptan si salen del propio panel.
+const cookieOptions = (req) => ({ httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' });
+
+const failures = new Map(); // ip -> { count, until }
+
+export async function handleLogin(req, res) {
+  const now = Date.now();
+  if (failures.size > 5000) for (const [ip, f] of failures) if (f.until <= now) failures.delete(ip);
+  const entry = failures.get(req.ip);
+  if (entry && entry.until <= now) failures.delete(req.ip);
+  else if (entry && entry.count >= MAX_FAILURES) {
+    return res.status(429).json({ error: 'Demasiados intentos. Espera unos minutos.' });
+  }
+  // Se cuenta antes de comprobar, para que muchos intentos a la vez no se salten el límite.
+  failures.set(req.ip, { count: (failures.get(req.ip)?.count || 0) + 1, until: now + WINDOW_MS });
+  const session = await login(req.body?.username, req.body?.password);
+  if (!session) return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+  failures.delete(req.ip);
+  res.cookie(COOKIE, session.token, { ...cookieOptions(req), maxAge: session.maxAge }).json({ ok: true });
+}
+
+export function handleLogout(req, res) {
+  logout(sessionToken(req));
+  res.clearCookie(COOKIE, cookieOptions(req)).json({ ok: true });
+}
+
+// Deja en req.user a quien hace la petición. Sin contraseña configurada (solo posible en el propio
+// ordenador) entra como administrador.
+export const requireUser = (enabled) => (req, res, next) => {
+  req.user = enabled ? userFromSession(sessionToken(req)) : LOCAL_ADMIN;
+  if (req.user) return next();
+  if (req.method === 'GET' && !req.path.startsWith('/api/')) return res.redirect(302, '/login');
+  res.status(401).json({ error: 'Inicia sesión para continuar.' });
+};
+
+export function adminOnly(req, res, next) {
+  if (req.user?.admin === true) return next();
+  res.status(403).json({ error: 'Solo el administrador puede hacer esto.' });
+}
+
+// El navegador manda la sesión aunque la petición la lance otra web. Las acciones (entrar, publicar,
+// sincronizar, gastar IA) solo se aceptan si salen del propio panel.
 export function sameOriginOnly(req, res, next) {
   if (req.method === 'GET' || req.method === 'HEAD') return next();
   const site = req.headers['sec-fetch-site'];

@@ -1,7 +1,7 @@
 // Panel de reseñas: interfaz en JavaScript sin framework.
+import { $, api, esc, toast } from './comun.js';
 import { mountDateRange } from './daterange.js';
 
-const $ = (sel) => document.querySelector(sel);
 const state = {
   locations: [],
   loc: new Set(),
@@ -9,32 +9,9 @@ const state = {
   page: 1,
 };
 
-const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const fmtNum = (n, d = 0) => (n == null ? '—' : Number(n).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const starsHtml = (n) => `<span class="stars" aria-label="${n} de 5 estrellas">${'★'.repeat(n)}<span class="off">${'★'.repeat(5 - n)}</span></span>`;
-
-async function api(url, options = {}) {
-  const res = await fetch(url, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
-  return data;
-}
-
-let toastTimer;
-function toast(msg, isError = false) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.className = `toast${isError ? ' error' : ''}`;
-  t.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), isError ? 7000 : 3500);
-}
 
 // ---------- Filtros ----------
 const dates = mountDateRange($('#f-dates'), { preset: '30', onChange: () => refresh() });
@@ -87,7 +64,7 @@ function renderCards() {
     ? `Última actualización desde Google: ${new Date(last).toLocaleString('es-ES')}`
     : 'Aún no se ha actualizado desde Google';
 }
-const settingsLink = (l) => `<span class="link-btn" role="button" tabindex="0" data-settings="${l.id}">Ajustes</span>`;
+const settingsLink = (l) => `<span class="link-btn admin-only" role="button" tabindex="0" data-settings="${l.id}">Ajustes</span>`;
 
 async function loadLocations() {
   state.locations = await api('/api/locations');
@@ -117,7 +94,7 @@ function reviewHtml(r) {
   return reviewShell(r, text, status, body);
 }
 
-const replyHtml = (r) => `<div class="reply"><div class="reply-label">Respuesta publicada</div>${esc(r.reply)}</div>`;
+const replyHtml = (r) => `<div class="reply"><div class="reply-label">Respuesta publicada${r.published_by ? ` por ${esc(r.published_by)}` : ''}</div>${esc(r.reply)}</div>`;
 
 function reviewShell(r, text, status, body, note = '') {
   return `<article class="review${r.stars <= 3 ? ' is-low' : ''}" data-review="${r.id}">

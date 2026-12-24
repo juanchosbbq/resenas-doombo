@@ -31,6 +31,8 @@ Qué hace:
   mes a mes de cada local (reseñas, nota media y % respondidas) y análisis con IA de los temas de las
   reseñas negativas de un periodo, con sugerencias para el encargado y citas textuales.
 
+- **Accesos por local**: el administrador entra como `admin` y crea un usuario por encargado, que ve solo sus
+  locales y publica en Google solo si se le permite. Las contraseñas las genera el panel y se ven una vez.
 - **Descargas** para Excel (CSV): las reseñas filtradas, la comparativa del periodo y la evolución mensual de
   todos los locales.
 - **Códigos QR** por local y zona (mesas, barra, ticket…): llevan directo a dejar la reseña en Google y
@@ -70,7 +72,7 @@ El servicio se despliega desde `main` y guarda la base de datos en un disco mont
 | Variable | Para qué |
 |---|---|
 | `HOST=0.0.0.0` | Aceptar conexiones de fuera. Exige `APP_PASSWORD`. |
-| `APP_PASSWORD` | Contraseña del panel (mínimo 12 caracteres; el usuario da igual). |
+| `APP_PASSWORD` | Contraseña del administrador, usuario `admin` (mínimo 12 caracteres). Al cambiarla se cierran todas las sesiones. |
 | `DB_PATH=/data/resenas.db` | Base de datos en el disco persistente. |
 | `SYNC_EVERY_HOURS=24` | Sincronización automática con Google. |
 | `PUBLIC_URL` | Opcional: dirección que llevan los QR. En la nube: `https://opiniones.equipojuanchos.com`. |

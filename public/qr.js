@@ -1,33 +1,10 @@
 // Vista "Códigos QR": zonas de cada local, escaneos y descarga del QR para imprimir.
+import { $, api, esc, toast } from './comun.js';
 import { mountDateRange } from './daterange.js';
 
-const $ = (s) => document.querySelector(s);
-const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const num = (n) => Number(n).toLocaleString('es-ES');
 const when = (iso) =>
   iso ? new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
-
-async function api(url, options = {}) {
-  const res = await fetch(url, {
-    ...options,
-    headers: { 'Content-Type': 'application/json' },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
-  return data;
-}
-
-let toastTimer;
-function toast(msg, isError = false) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.className = `toast${isError ? ' error' : ''}`;
-  t.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), isError ? 7000 : 3500);
-}
 
 let locations = [];
 const dates = mountDateRange($('#q-dates'), { preset: '30', onChange: () => load() });
@@ -39,8 +16,8 @@ function pointRow(p) {
     <td class="n">${when(p.last_scan)}</td>
     <td><div class="qr-actions">
       ${p.active ? `<button class="link-btn" data-qr-show="${p.id}">Ver QR</button>` : ''}
-      <button class="link-btn" data-qr-rename="${p.id}">Renombrar</button>
-      <button class="link-btn" data-qr-toggle="${p.id}">${p.active ? 'Retirar' : 'Reactivar'}</button>
+      <button class="link-btn admin-only" data-qr-rename="${p.id}">Renombrar</button>
+      <button class="link-btn admin-only" data-qr-toggle="${p.id}">${p.active ? 'Retirar' : 'Reactivar'}</button>
     </div></td>
   </tr>`;
 }
@@ -52,7 +29,7 @@ function render() {
       <div class="qr-loc-head">
         <h2>${esc(l.short)}</h2>
         <span class="muted">${num(l.scans)} ${l.scans === 1 ? 'escaneo' : 'escaneos'} · ${num(l.reviews)} ${l.reviews === 1 ? 'reseña nueva' : 'reseñas nuevas'}</span>
-        <button class="btn" data-qr-add="${l.id}">Añadir zona</button>
+        <button class="btn admin-only" data-qr-add="${l.id}">Añadir zona</button>
       </div>
       ${l.ready ? '' : '<p class="qr-alert">Falta el enlace de reseñas de este local. Pulsa «Actualizar desde Google» antes de usar sus QR.</p>'}
       <div class="table-wrap"><table class="data-table">
