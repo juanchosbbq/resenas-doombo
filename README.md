@@ -31,6 +31,8 @@ Qué hace:
   mes a mes de cada local (reseñas, nota media y % respondidas) y análisis con IA de los temas de las
   reseñas negativas de un periodo, con sugerencias para el encargado y citas textuales.
 
+- **Equipos**: resumen de un mes por local frente a su mes anterior, con una hoja imprimible para el equipo.
+  Sin clasificación, cupos de reseñas ni nombres de empleados (lo prohíben las normas de Google).
 - **Accesos por local**: el administrador entra como `admin` y crea un usuario por encargado, que ve solo sus
   locales y publica en Google solo si se le permite. Las contraseñas las genera el panel y se ven una vez.
 - **Descargas** para Excel (CSV): las reseñas filtradas, la comparativa del periodo y la evolución mensual de

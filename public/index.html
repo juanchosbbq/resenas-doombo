@@ -28,6 +28,7 @@
     <nav class="tabs" aria-label="Secciones">
       <a href="#resenas" class="tab" data-view="resenas">Reseñas</a>
       <a href="#seguimiento" class="tab" data-view="seguimiento">Seguimiento</a>
+      <a href="#equipos" class="tab" data-view="equipos">Equipos</a>
       <a href="#qr" class="tab" data-view="qr">Códigos QR</a>
       <a href="#accesos" class="tab admin-only login-only" data-view="accesos">Accesos</a>
     </nav>
@@ -93,6 +94,15 @@
     </div>
     <div class="usage-box admin-only" id="usage-box"></div>
     <p class="muted note-line admin-only">Estimación con las tarifas públicas de la API de Anthropic, en dólares. La factura real está en console.anthropic.com, donde también puedes fijar un límite de gasto mensual.</p>
+  </main>
+
+  <main id="view-equipos" hidden>
+    <div class="team-tools no-print">
+      <label>Mes <select id="team-month"></select></label>
+      <button class="btn btn-ghost" id="btn-team-print">Imprimir todos</button>
+    </div>
+    <p class="muted note-line no-print">Cada local se compara solo con su propio mes anterior. Imprime la hoja para comentarla con el equipo.</p>
+    <div class="team-cards" id="team-cards" aria-live="polite"></div>
   </main>
 
   <main id="view-qr" hidden>
@@ -254,6 +264,7 @@
   <script src="app.js" type="module"></script>
   <script src="tracking.js" type="module"></script>
   <script src="qr.js" type="module"></script>
+  <script src="equipos.js" type="module"></script>
   <script src="accesos.js" type="module"></script>
 </body>
 </html>
