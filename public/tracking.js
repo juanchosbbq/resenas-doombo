@@ -1,9 +1,7 @@
 // Vista "Seguimiento": comparativa entre locales, evolución mensual y temas de las quejas.
+import { $, api, esc, me, toast } from './comun.js';
 import { mountDateRange } from './daterange.js';
 
-const $ = (s) => document.querySelector(s);
-const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const num = (n, d = 0) =>
   n == null || Number.isNaN(n) ? '—' : Number(n).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = (r) => (r == null ? '—' : `${num(r * 100)} %`);
@@ -18,39 +16,19 @@ const monthLong = (ym) => {
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 };
 
-async function api(url, options = {}) {
-  const res = await fetch(url, {
-    ...options,
-    headers: { 'Content-Type': 'application/json' },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
-  return data;
-}
-
-let toastTimer;
-function toast(msg, isError = false) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.className = `toast${isError ? ' error' : ''}`;
-  t.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), isError ? 7000 : 3500);
-}
-
 const state = { compare: [], loc: null, monthly: [], loaded: false };
 
 // ---------- Navegación entre vistas ----------
 function showView() {
-  const view = ['#seguimiento', '#qr'].includes(location.hash) ? location.hash.slice(1) : 'resenas';
+  const view = ['#seguimiento', '#qr', '#accesos'].includes(location.hash) ? location.hash.slice(1) : 'resenas';
   $('#view-resenas').hidden = view !== 'resenas';
   $('#view-seguimiento').hidden = view !== 'seguimiento';
   $('#view-qr').hidden = view !== 'qr';
+  $('#view-accesos').hidden = view !== 'accesos';
   document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-current', t.dataset.view === view ? 'page' : 'false'));
   if (view === 'seguimiento' && !state.loaded) loadTracking();
   else if (view === 'seguimiento') renderCharts();
-  if (view === 'seguimiento') loadUsage().catch((e) => toast(e.message, true));
+  if (view === 'seguimiento' && me.admin) loadUsage().catch((e) => toast(e.message, true));
 }
 window.addEventListener('hashchange', showView);
 

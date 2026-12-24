@@ -20,7 +20,8 @@
         </div>
       </div>
       <div>
-        <button id="btn-sync" class="btn btn-inverse">Actualizar desde Google</button>
+        <p class="muted login-only">Has entrado como <strong id="who"></strong> · <button class="link-btn" id="btn-logout">Salir</button></p>
+        <button id="btn-sync" class="btn btn-inverse admin-only">Actualizar desde Google</button>
         <p class="muted" id="sync-info">—</p>
       </div>
     </div>
@@ -28,6 +29,7 @@
       <a href="#resenas" class="tab" data-view="resenas">Reseñas</a>
       <a href="#seguimiento" class="tab" data-view="seguimiento">Seguimiento</a>
       <a href="#qr" class="tab" data-view="qr">Códigos QR</a>
+      <a href="#accesos" class="tab admin-only login-only" data-view="accesos">Accesos</a>
     </nav>
     <div class="grill" aria-hidden="true"></div>
   </header>
@@ -72,7 +74,7 @@
     </div>
     <div class="topics-box">
       <div class="filter-row">
-        <label>Periodo
+        <label class="admin-only">Periodo
           <select id="t-days">
             <option value="30">Últimos 30 días</option>
             <option value="90" selected>Últimos 90 días</option>
@@ -80,17 +82,17 @@
             <option value="365">Último año</option>
           </select>
         </label>
-        <button class="btn btn-primary" id="btn-topics">Analizar quejas con IA</button>
+        <button class="btn btn-primary admin-only" id="btn-topics">Analizar quejas con IA</button>
         <span class="muted" id="topics-meta"></span>
       </div>
       <div id="topics-result"></div>
     </div>
 
-    <div class="section-title section-gap">
+    <div class="section-title section-gap admin-only">
       <p class="kicker">Gasto de la IA</p>
     </div>
-    <div class="usage-box" id="usage-box"></div>
-    <p class="muted note-line">Estimación con las tarifas públicas de la API de Anthropic, en dólares. La factura real está en console.anthropic.com, donde también puedes fijar un límite de gasto mensual.</p>
+    <div class="usage-box admin-only" id="usage-box"></div>
+    <p class="muted note-line admin-only">Estimación con las tarifas públicas de la API de Anthropic, en dólares. La factura real está en console.anthropic.com, donde también puedes fijar un límite de gasto mensual.</p>
   </main>
 
   <main id="view-qr" hidden>
@@ -100,6 +102,15 @@
     <p class="muted note-line">Los escaneos se cuentan con certeza (el mismo móvil, una vez cada 10 minutos). Las reseñas son todas las nuevas del local en el periodo: Google no dice cuáles vienen de un QR.</p>
     <div id="qr-list" class="qr-list"></div>
     <p class="muted note-line">Normas de Google: ofrece el QR a todos los clientes por igual, sin nada a cambio y sin pedir una nota concreta.</p>
+  </main>
+
+  <main id="view-accesos" hidden>
+    <div class="qr-loc-head">
+      <p class="kicker">Accesos por local</p>
+      <button class="btn btn-primary" id="btn-user-add">Nuevo usuario</button>
+    </div>
+    <p class="muted note-line">Cada usuario ve solo sus locales: reseñas, seguimiento, descargas y QR. Los ajustes, la sincronización, el análisis con IA y los accesos son solo del administrador.</p>
+    <div class="table-wrap users-wrap"><table class="data-table" id="users-table"></table></div>
   </main>
 
   <main id="view-resenas">
@@ -207,6 +218,35 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-user">
+    <form id="user-form">
+      <h2 id="user-title"></h2>
+      <label>Usuario
+        <input name="username" maxlength="30" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="chamberi">
+      </label>
+      <fieldset><legend>Locales que puede ver</legend><div id="user-locations" class="checks"></div></fieldset>
+      <label class="check"><input type="checkbox" name="canPublish"> Puede publicar respuestas en Google</label>
+      <p class="muted">Sin este permiso solo puede guardar borradores.</p>
+      <p class="qr-alert" id="user-error" role="alert" hidden></p>
+      <div class="dlg-actions">
+        <button type="button" class="btn btn-ghost" id="user-cancel">Cancelar</button>
+        <button class="btn btn-primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-password">
+    <form method="dialog">
+      <h2>Contraseña de <span id="pw-user"></span></h2>
+      <p class="password" id="pw-value"></p>
+      <p class="muted">Cópiala ahora: no se puede volver a ver. Si se pierde, crea una nueva.</p>
+      <div class="dlg-actions">
+        <button type="button" class="btn btn-ghost" id="pw-close">Cerrar</button>
+        <button type="button" class="btn btn-primary" id="pw-copy">Copiar acceso</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" hidden></div>
 
   <div class="chart-tip" id="chart-tip" role="tooltip" hidden></div>
@@ -214,5 +254,6 @@
   <script src="app.js" type="module"></script>
   <script src="tracking.js" type="module"></script>
   <script src="qr.js" type="module"></script>
+  <script src="accesos.js" type="module"></script>
 </body>
 </html>

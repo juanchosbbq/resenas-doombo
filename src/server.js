@@ -2,7 +2,8 @@
 import express from 'express';
 import { db, locationsDiscovered } from './db.js';
 import { APP_PASSWORD, HOST, IS_LOCAL, PORT, PUBLIC_DIR, SYNC_EVERY_HOURS } from './config.js';
-import { MIN_PASSWORD_LENGTH, requirePassword, sameOriginOnly } from './security.js';
+import { adminOnly, handleLogin, handleLogout, MIN_PASSWORD_LENGTH, requireUser, sameOriginOnly } from './security.js';
+import { canSee, createUser, deleteUser, listUsers, resetPassword, updateUser } from './users.js';
 import { putReply } from './google.js';
 import { syncAll } from './sync.js';
 import { AiNotConfiguredError, analyzeComplaints, MAX_TOPIC_REVIEWS, suggestReply } from './ai.js';
@@ -26,8 +27,17 @@ app.get('/health', (req, res) => res.json({ ok: true }));
 // Lo que abre el cliente al escanear un QR: va antes de la contraseña y solo redirige a Google.
 app.get('/q/:code', handleScan);
 
-if (APP_PASSWORD) app.use(requirePassword(APP_PASSWORD));
 app.use(sameOriginOnly);
+
+// Lo único que se ve sin haber entrado: la pantalla de inicio de sesión y lo que necesita.
+if (APP_PASSWORD) {
+  app.get('/login', (req, res) => res.sendFile('login.html', { root: PUBLIC_DIR }));
+  for (const file of ['styles.css', 'img/juanchos-logo-negro.png']) {
+    app.get(`/${file}`, (req, res) => res.sendFile(file, { root: PUBLIC_DIR }));
+  }
+  app.post('/api/login', express.json({ limit: '2kb' }), handleLogin);
+}
+app.use(requireUser(Boolean(APP_PASSWORD)));
 app.use(express.json({ limit: '100kb' }));
 
 app.use(express.static(PUBLIC_DIR));
@@ -38,6 +48,25 @@ const wrap = (fn) => (req, res) =>
     console.error(error);
     res.status(status).json({ error: error.message });
   });
+
+// ---------- Quién ha entrado y usuarios ----------
+app.get('/api/me', (req, res) => {
+  const { username, admin, canPublish } = req.user;
+  res.json({ username, admin, canPublish, login: Boolean(APP_PASSWORD) });
+});
+app.post('/api/logout', handleLogout);
+app.use('/api/users', adminOnly);
+app.get('/api/users', (req, res) => res.json(listUsers()));
+app.post('/api/users', wrap(async (req, res) => res.status(201).json(await createUser(req.body || {}))));
+app.put('/api/users/:id', wrap((req, res) => {
+  updateUser(req.params.id, req.body || {});
+  res.json({ ok: true });
+}));
+app.post('/api/users/:id/password', wrap(async (req, res) => res.json(await resetPassword(req.params.id))));
+app.delete('/api/users/:id', wrap((req, res) => {
+  deleteUser(req.params.id);
+  res.json({ ok: true });
+}));
 
 // ---------- Filtros comunes a la lista y al CSV ----------
 // Convierte un parámetro de fecha en instante ISO. Una fecha sin hora (YYYY-MM-DD) se toma en UTC;
@@ -51,9 +80,13 @@ function toInstant(value, addDays = 0) {
   return d.toISOString();
 }
 
-function buildFilter(q) {
+function buildFilter(q, user) {
   const where = [];
   const params = [];
+  if (!user.admin) {
+    where.push(`r.location_id IN (${user.locations.map(() => '?').join(',')})`);
+    params.push(...user.locations);
+  }
   const list = (v) => (v ? String(v).split(',').filter(Boolean) : []);
 
   const locs = list(q.loc);
@@ -91,7 +124,7 @@ function buildFilter(q) {
 }
 
 const REVIEW_COLUMNS = `r.id, r.location_id, l.short AS location, r.reviewer, r.stars, r.comment,
-  r.create_time, r.update_time, r.reply, r.reply_time, r.draft, r.draft_source, l.read_only`;
+  r.create_time, r.update_time, r.reply, r.reply_time, r.draft, r.draft_source, r.published_by, l.read_only`;
 
 // ---------- API ----------
 app.get('/api/locations', (req, res) => {
@@ -105,11 +138,11 @@ app.get('/api/locations', (req, res) => {
        FROM locations l ORDER BY l.read_only, l.short`,
     )
     .all();
-  res.json(rows);
+  res.json(rows.filter((l) => canSee(req.user, l.id)));
 });
 
 app.get('/api/reviews', (req, res) => {
-  const { sql, params } = buildFilter(req.query);
+  const { sql, params } = buildFilter(req.query, req.user);
   const pageSize = 30;
   const page = Math.max(1, Number(req.query.page) || 1);
   const total = db.prepare(`SELECT COUNT(*) AS n FROM reviews r ${sql}`).get(...params).n;
@@ -123,7 +156,7 @@ app.get('/api/reviews', (req, res) => {
 });
 
 app.get('/api/reviews.csv', (req, res) => {
-  const { sql, params } = buildFilter(req.query);
+  const { sql, params } = buildFilter(req.query, req.user);
   const rows = db
     .prepare(
       `SELECT ${REVIEW_COLUMNS} FROM reviews r JOIN locations l ON l.id = r.location_id
@@ -140,6 +173,7 @@ app.get('/api/reviews.csv', (req, res) => {
 
 app.post(
   '/api/sync',
+  adminOnly,
   wrap(async (req, res) => {
     res.json({ results: await syncAll({ full: req.body?.full === true }) });
   }),
@@ -148,15 +182,15 @@ app.post(
 const getReview = db.prepare(`SELECT r.*, l.short, l.title, l.read_only FROM reviews r JOIN locations l ON l.id = r.location_id WHERE r.id = ?`);
 const getSettings = db.prepare('SELECT * FROM reply_settings WHERE location_id = ?');
 
-function reviewOr404(id) {
-  const review = getReview.get(id);
-  if (!review) throw Object.assign(new Error('Reseña no encontrada'), { status: 404 });
+function reviewOr404(req) {
+  const review = getReview.get(req.params.id);
+  if (!review || !canSee(req.user, review.location_id)) throw Object.assign(new Error('Reseña no encontrada'), { status: 404 });
   return review;
 }
 
 // Los locales en solo lectura se responden en Joombo: así no se pisan dos respuestas en Google.
-function writableReview(id) {
-  const review = reviewOr404(id);
+function writableReview(req) {
+  const review = reviewOr404(req);
   if (review.read_only) throw Object.assign(new Error('Este local está en solo lectura: se responde desde Joombo.'), { status: 403 });
   return review;
 }
@@ -164,7 +198,7 @@ function writableReview(id) {
 app.post(
   '/api/reviews/:id/suggest',
   wrap(async (req, res) => {
-    const review = writableReview(req.params.id);
+    const review = writableReview(req);
     const { text, costUsd } = await suggestReply(review, review, getSettings.get(review.location_id));
     db.prepare("UPDATE reviews SET draft = ?, draft_source = 'ia' WHERE id = ?").run(text, review.id);
     res.json({ draft: text, costUsd });
@@ -174,7 +208,7 @@ app.post(
 app.put(
   '/api/reviews/:id/draft',
   wrap(async (req, res) => {
-    writableReview(req.params.id);
+    writableReview(req);
     const text = String(req.body?.draft ?? '').trim();
     db.prepare("UPDATE reviews SET draft = ?, draft_source = CASE WHEN ? = '' THEN NULL ELSE 'manual' END WHERE id = ?").run(
       text || null,
@@ -189,25 +223,26 @@ app.put(
 app.post(
   '/api/reviews/:id/publish',
   wrap(async (req, res) => {
-    const review = writableReview(req.params.id);
+    const review = writableReview(req);
+    if (!req.user.canPublish) return res.status(403).json({ error: 'Tu usuario puede preparar borradores, pero no publicar.' });
     const text = String(req.body?.text ?? '').trim();
     if (!text) return res.status(400).json({ error: 'La respuesta está vacía.' });
     if (text.length > 4000) return res.status(400).json({ error: 'La respuesta supera los 4.000 caracteres.' });
     const reply = await putReply(review.name, text);
     db.prepare(
-      'UPDATE reviews SET reply = ?, reply_time = ?, draft = NULL, draft_source = NULL, published_by_panel = 1 WHERE id = ?',
-    ).run(reply?.comment ?? text, reply?.updateTime ?? new Date().toISOString(), review.id);
+      'UPDATE reviews SET reply = ?, reply_time = ?, draft = NULL, draft_source = NULL, published_by_panel = 1, published_by = ? WHERE id = ?',
+    ).run(reply?.comment ?? text, reply?.updateTime ?? new Date().toISOString(), req.user.username, review.id);
     res.json({ ok: true, reply: reply?.comment ?? text });
   }),
 );
 
-app.get('/api/settings/:loc', (req, res) => {
+app.get('/api/settings/:loc', adminOnly, (req, res) => {
   const s = getSettings.get(req.params.loc);
   if (!s) return res.status(404).json({ error: 'Local no encontrado' });
   res.json(s);
 });
 
-app.put('/api/settings/:loc', (req, res) => {
+app.put('/api/settings/:loc', adminOnly, (req, res) => {
   if (!getSettings.get(req.params.loc)) return res.status(404).json({ error: 'Local no encontrado' });
   const b = req.body || {};
   const clean = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -219,24 +254,26 @@ app.put('/api/settings/:loc', (req, res) => {
 
 // ---------- Seguimiento por local ----------
 const locationExists = db.prepare('SELECT id, short, title FROM locations WHERE id = ?');
-function locationOr404(id) {
-  const loc = locationExists.get(id);
-  if (!loc) throw Object.assign(new Error('Local no encontrado'), { status: 404 });
+function locationOr404(req) {
+  const loc = locationExists.get(req.params.loc);
+  if (!loc || !canSee(req.user, loc.id)) throw Object.assign(new Error('Local no encontrado'), { status: 404 });
   return loc;
 }
 
 // Sin `from` ni `to` compara todo el histórico (el navegador manda siempre el periodo elegido).
-const compareFrom = (q) =>
-  compare(toInstant(q.from, 0), toInstant(q.to, 1), toInstant(q.prevFrom, 0), toInstant(q.prevTo, 1));
-app.get('/api/tracking/compare', (req, res) => res.json(compareFrom(req.query)));
+function compareFrom({ query: q, user }) {
+  const data = compare(toInstant(q.from, 0), toInstant(q.to, 1), toInstant(q.prevFrom, 0), toInstant(q.prevTo, 1));
+  return { ...data, locations: data.locations.filter((l) => canSee(user, l.id)) };
+}
+app.get('/api/tracking/compare', (req, res) => res.json(compareFrom(req)));
 
-// Descargas de seguimiento: siempre con todos los locales.
+// Descargas de seguimiento: siempre con todos los locales que puede ver quien descarga.
 const managedIn = (readOnly) => (readOnly ? 'Joombo' : 'Panel');
 const percent = (rate) => (rate == null ? null : rate * 100);
 const madridDay = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }); // AAAA-MM-DD
 
 app.get('/api/tracking/compare.csv', (req, res) => {
-  const { range, locations } = compareFrom(req.query);
+  const { range, locations } = compareFrom(req);
   const from = range.from ? madridDay(Date.parse(range.from)) : 'Todo';
   const to = madridDay(Date.parse(range.to) - 1);
   sendCsv(
@@ -252,7 +289,7 @@ app.get('/api/tracking/compare.csv', (req, res) => {
 });
 
 app.get('/api/tracking/monthly.csv', (req, res) => {
-  const locations = db.prepare('SELECT id, short, read_only FROM locations ORDER BY read_only, short').all();
+  const locations = db.prepare('SELECT id, short, read_only FROM locations ORDER BY read_only, short').all().filter((l) => canSee(req.user, l.id));
   sendCsv(
     res,
     'evolucion-locales',
@@ -268,7 +305,7 @@ app.get('/api/tracking/monthly.csv', (req, res) => {
 app.get(
   '/api/tracking/:loc/monthly',
   wrap(async (req, res) => {
-    locationOr404(req.params.loc);
+    locationOr404(req);
     const months = Math.min(36, Math.max(3, Number(req.query.months) || 12));
     res.json(monthly(req.params.loc, months));
   }),
@@ -281,7 +318,7 @@ const latestReport = db.prepare(
 app.get(
   '/api/tracking/:loc/topics',
   wrap(async (req, res) => {
-    locationOr404(req.params.loc);
+    locationOr404(req);
     const row = latestReport.get(req.params.loc);
     res.json(row ? { ...row, report: JSON.parse(row.report) } : null);
   }),
@@ -290,8 +327,9 @@ app.get(
 // Lanza un análisis nuevo con la IA (cuesta dinero: solo cuando la persona lo pide).
 app.post(
   '/api/tracking/:loc/topics',
+  adminOnly,
   wrap(async (req, res) => {
-    const loc = locationOr404(req.params.loc);
+    const loc = locationOr404(req);
     const days = [30, 90, 180, 365].includes(Number(req.body?.days)) ? Number(req.body.days) : 90;
     const all = negativeReviews(loc.id, days);
     if (all.length < 3) {
@@ -307,18 +345,21 @@ app.post(
   }),
 );
 
-app.get('/api/ai-usage', (req, res) => res.json(usageSummary()));
+app.get('/api/ai-usage', adminOnly, (req, res) => res.json(usageSummary()));
 
 // ---------- Códigos QR ----------
-app.get('/api/qr', (req, res) =>
-  res.json({ local: IS_LOCAL, locations: qrSummary(toInstant(req.query.from, 0), toInstant(req.query.to, 1)) }),
-);
-app.post('/api/qr', wrap((req, res) => res.status(201).json(createPoint(String(req.body?.location_id ?? ''), req.body?.label))));
-app.put('/api/qr/:id', wrap((req, res) => res.json(updatePoint(req.params.id, req.body || {}))));
+// Cada usuario ve e imprime los QR de sus locales; crearlos, renombrarlos o retirarlos es del administrador.
+app.get('/api/qr', (req, res) => {
+  const locations = qrSummary(toInstant(req.query.from, 0), toInstant(req.query.to, 1));
+  res.json({ local: IS_LOCAL, locations: locations.filter((l) => canSee(req.user, l.id)) });
+});
+app.post('/api/qr', adminOnly, wrap((req, res) => res.status(201).json(createPoint(String(req.body?.location_id ?? ''), req.body?.label))));
+app.put('/api/qr/:id', adminOnly, wrap((req, res) => res.json(updatePoint(req.params.id, req.body || {}))));
 app.get(
   '/api/qr/:id/image.png',
   wrap(async (req, res) => {
     const point = getPoint(req.params.id);
+    if (!canSee(req.user, point.location_id)) return res.status(404).json({ error: 'QR no encontrado' });
     if (req.query.download) res.attachment(`qr-${point.location}-${point.label}.png`);
     res.type('png').send(await qrPng(point.code));
   }),
