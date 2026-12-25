@@ -52,6 +52,7 @@ export const REPLY_HERE = [
   '3520452872169503078', // Majadahonda
   '3489586366485841605', // Malasaña
   '10502207181900423552', // Pozuelo
+  '14445219987073280314', // Gabriel Lobo
 ];
 
 // Nombre corto de los locales que se descubren, buscándolo en el título de la ficha o en su dirección.
