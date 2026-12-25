@@ -173,6 +173,23 @@ export function deleteUser(id, actor) {
 // contraseña, se cierran todas las sesiones.
 const sessionKey = (token) => crypto.createHmac('sha256', APP_PASSWORD).update(token).digest('hex');
 
+async function checkPassword(name, given) {
+  const row = db.prepare('SELECT id, password_hash FROM users WHERE username = ?').get(name);
+  // Si no existe se comprueba igualmente contra un hash cualquiera: tarda lo mismo y no lo delata.
+  const ok = await matches(given.trim().toLowerCase(), row?.password_hash ?? NOBODY);
+  if (!row || !ok) return null;
+  db.prepare('UPDATE users SET last_login = ? WHERE id = ?').run(new Date().toISOString(), row.id);
+  return row.id;
+}
+
+// Para programas, que mandan usuario y contraseña en cada petición a la API. Solo vale para encargados
+// y usuarios de solo lectura: los tipos con más permisos entran siempre por la pantalla.
+export async function userFromPassword(username, password) {
+  const id = await checkPassword(String(username).trim().toLowerCase(), String(password).slice(0, 200));
+  const user = id && toUser(findUser.get(id));
+  return user && !user.admin && !user.canManage ? user : null;
+}
+
 // Devuelve el identificador de la sesión, o null si el usuario o la contraseña no son correctos.
 export async function login(username, password) {
   const name = String(username ?? '').trim().toLowerCase();
@@ -181,12 +198,8 @@ export async function login(username, password) {
   if (name === '' || name === 'admin') {
     if (!crypto.timingSafeEqual(sha(given), sha(APP_PASSWORD))) return null;
   } else {
-    const row = db.prepare('SELECT id, password_hash FROM users WHERE username = ?').get(name);
-    // Si no existe se comprueba igualmente contra un hash cualquiera: tarda lo mismo y no lo delata.
-    const ok = await matches(given.trim().toLowerCase(), row?.password_hash ?? NOBODY);
-    if (!row || !ok) return null;
-    userId = row.id;
-    db.prepare('UPDATE users SET last_login = ? WHERE id = ?').run(new Date().toISOString(), userId);
+    userId = await checkPassword(name, given);
+    if (!userId) return null;
   }
   const now = Date.now();
   db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
