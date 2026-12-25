@@ -35,6 +35,7 @@ Qué hace:
   Sin clasificación, cupos de reseñas ni nombres de empleados (lo prohíben las normas de Google).
 - **Accesos**: `admin` crea usuarios de cuatro tipos: administrador, controlador (todo menos gestionar usuarios),
   encargado (sus locales; publica solo si se le permite) y solo lectura. Las contraseñas las genera el panel y se ven una vez.
+  Los encargados y los de solo lectura también pueden usar la API con HTTP Basic (para programas).
 - **Descargas** para Excel (CSV): las reseñas filtradas, la comparativa del periodo y la evolución mensual de
   todos los locales.
 - **Códigos QR** por local y zona (mesas, barra, ticket…): llevan directo a dejar la reseña en Google y
