@@ -134,7 +134,9 @@ app.get('/api/locations', (req, res) => {
         (SELECT COUNT(*) FROM reviews r WHERE r.location_id = l.id AND r.reply IS NULL) AS pending,
         (SELECT COUNT(*) FROM reviews r WHERE r.location_id = l.id AND r.reply IS NULL AND r.stars <= 3) AS pending_low,
         (SELECT COUNT(*) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', '-30 days')) AS last30,
-        (SELECT ROUND(AVG(stars), 2) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', '-30 days')) AS avg30
+        (SELECT ROUND(AVG(stars), 2) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', '-30 days')) AS avg30,
+        (SELECT COUNT(*) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', 'start of month')) AS month_count,
+        (SELECT ROUND(AVG(stars), 2) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', 'start of month')) AS month_avg
        FROM locations l ORDER BY l.read_only, l.short`,
     )
     .all();
