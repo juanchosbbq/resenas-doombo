@@ -40,6 +40,11 @@ https://support.google.com/contributionpolicy/answer/7400114
   ni presionarle en el local.
 - Prohibido ofrecer algo a cambio de una reseña o pedirla solo a los clientes contentos.
 
+- API de Business Profile, "Content storage" (consultada el 25/12/2026 a través de un resumen del buscador; falta
+  leer la página original): el contenido se guarda como máximo 30 días, en cantidad limitada, de forma segura y sin
+  manipularlo ni agregarlo. El plazo está resuelto en `src/retention.js`. **Pendiente de preguntar a Google**: si las
+  medias y comparativas propias cuentan como "agregar" y si guardar todas las reseñas es una "cantidad limitada".
+
 ## Reglas
 - Funciones propias: no copiar el diseño, los textos, el nombre ni el código de Joombo.
 - Nunca escribir ni guardar contraseñas en el repo ni en el chat. El login en Joombo lo hace la

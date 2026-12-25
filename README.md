@@ -88,4 +88,30 @@ de Google, pero los borradores, los ajustes por local, los análisis y el gasto 
 **Antes de imprimir los QR**, decide el dominio: el QR lleva impresa la dirección del panel. Si luego cambia
 o se borra la base de datos de la nube, los QR impresos dejan de funcionar. Imprime siempre los de la nube.
 
+### Cuánto tiempo se guarda el contenido de Google
+
+[La norma de Google](https://developers.google.com/my-business/content/policies) no deja conservar más de
+30 días lo que se descarga de su API. El plazo cuenta desde la última descarga, no desde la fecha de la reseña.
+
+- Cada día se descargan las reseñas nuevas y cada 7 días **todas**, también las antiguas.
+- Lo que lleve 29 días sin renovarse se borra solo. Lo que ya no está en Google se borra al renovar.
+- Caducan: las reseñas, sus respuestas y la nota, el total, el nombre y el enlace de cada ficha. Sin el enlace,
+  los QR no funcionan hasta que se renueve.
+- No caducan: borradores, quién publicó cada respuesta, ajustes, usuarios, códigos QR y escaneos. Los borradores
+  se guardan aparte (`review_own`) y vuelven a su reseña si esta se descarga otra vez.
+- Fuera de este control quedan los CSV descargados y la base de datos de tu ordenador (`data/resenas.db`), que
+  solo se limpia cuando se arranca el panel ahí.
+
+Las pruebas (`npm test`) usan datos inventados y un Google simulado.
+
+### Si Google deja de responder
+
+El panel avisa arriba, a administradores y controladores, si pasa día y medio sin poder actualizar. Si dice que
+Google ya no acepta el acceso:
+
+1. En tu ordenador, ejecuta `scripts\prueba-google.ps1` e inicia sesión con la cuenta que gestiona las fichas.
+2. Ejecuta `scripts\variables-nube.ps1` y, en Railway, servicio > **Variables**, cambia **solo** el valor de
+   `GOOGLE_REFRESH_TOKEN`. No pegues el resto: cambiaría la contraseña del panel y quitaría `PUBLIC_URL`.
+3. Despliega. El panel actualiza solo al arrancar y el aviso desaparece.
+
 Las credenciales y la base de datos nunca se suben al repositorio (ver `.gitignore`).
