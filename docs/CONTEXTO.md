@@ -30,6 +30,9 @@ Decidido el 23/12/2026, en tres fases:
 1. Los 6 locales con Joombo (Embajadores, Gabriel Lobo, Goya, Majadahonda, Malasaña y Pozuelo) entran en
    solo lectura (`locations.read_only`). Las fichas se descubren solas al sincronizar.
 2. En 4–6 semanas, comparar y decidir si se deja Joombo. Mirar antes permanencia y preaviso del contrato.
+   - Desde el 25/12/2026 Majadahonda se puede responder también desde el panel, para ponerse al día con las
+     pendientes de 2024 (`REPLY_HERE`). Joombo sigue contestando allí las nuevas: antes de publicar se comprueba en
+     Google que la respuesta no haya cambiado.
 3. Si se deja, local a local: activar respuestas y cambiar sus QR. Los accesos por local ya están hechos.
 
 ## Normas de Google

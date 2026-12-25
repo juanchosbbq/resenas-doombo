@@ -28,6 +28,8 @@ export async function fakeFetch(url, options = {}) {
   if (u.pathname === '/v1/accounts/1/locations') return json({ locations: LOCS.map((id, i) => ({ name: `locations/${id}`, title: NAMES[i] })) });
   const info = u.pathname.match(/^\/v1\/locations\/(\d+)$/);
   if (info) return json({ title: NAMES[LOCS.indexOf(info[1])], metadata: { newReviewUri: `https://g.page/${info[1]}` } });
+  const one = u.pathname.match(/locations\/(\d+)\/reviews\/([^/]+)$/);
+  if (one) return json(google.reviews.get(one[1]).find((r) => r.reviewId === one[2]));
   const loc = u.pathname.match(/locations\/(\d+)\/reviews$/)[1];
   if (google.brokenLoc === loc) return json({ error: 'permiso' }, 403);
   if (++google.pages > google.failAfterPages) return json({ error: 'caído' }, 503);
