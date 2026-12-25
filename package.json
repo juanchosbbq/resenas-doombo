@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "sync": "node src/sync-cli.js"
+    "sync": "node src/sync-cli.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",

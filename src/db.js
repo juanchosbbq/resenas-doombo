@@ -1,14 +1,16 @@
 // Base de datos local (SQLite integrado en Node, sin dependencias nativas).
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { DB_PATH, LOCATIONS } from './config.js';
+import { DB_PATH, IS_LOCAL, LOCATIONS } from './config.js';
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 export const db = new DatabaseSync(DB_PATH);
 
 db.exec(`
   PRAGMA journal_mode = WAL;
+  PRAGMA secure_delete = ON;                 -- lo borrado se sobrescribe en el disco
 
   CREATE TABLE IF NOT EXISTS locations (
     id            TEXT PRIMARY KEY,
@@ -30,11 +32,22 @@ db.exec(`
     update_time   TEXT NOT NULL,
     reply         TEXT,
     reply_time    TEXT,
-    draft         TEXT,                      -- borrador pendiente de revisar (nunca se publica solo)
-    draft_source  TEXT,                      -- 'ia' o 'manual'
-    published_by_panel INTEGER DEFAULT 0
+    draft         TEXT,                      -- sin uso: draft, draft_source, published_by_panel y
+    draft_source  TEXT,                      -- published_by están ahora en review_own. Las columnas
+    published_by_panel INTEGER DEFAULT 0     -- siguen para poder volver a la versión anterior
   );
   CREATE INDEX IF NOT EXISTS reviews_loc_time ON reviews(location_id, create_time DESC);
+
+  -- Lo que creamos nosotros sobre una reseña. Va aparte porque la copia de Google caduca (retention.js)
+  -- y esto no: si la reseña se vuelve a descargar, recupera lo suyo por la clave.
+  CREATE TABLE IF NOT EXISTS review_own (
+    review_key    TEXT PRIMARY KEY,          -- resumen del reviewId (reviewKey), no el identificador de Google
+    location_id   TEXT NOT NULL REFERENCES locations(id),
+    draft         TEXT,                      -- borrador pendiente de revisar (nunca se publica solo)
+    draft_source  TEXT,                      -- 'ia' o 'manual'
+    published_by  TEXT,                      -- quién publicó la respuesta desde el panel
+    published_by_panel INTEGER NOT NULL DEFAULT 0
+  );
 
   CREATE TABLE IF NOT EXISTS reply_settings (
     location_id   TEXT PRIMARY KEY REFERENCES locations(id),
@@ -110,6 +123,42 @@ if (!userColumns.includes('all_locations')) db.exec('ALTER TABLE users ADD COLUM
 if (!db.prepare('PRAGMA table_info(reviews)').all().some((c) => c.name === 'published_by')) {
   db.exec('ALTER TABLE reviews ADD COLUMN published_by TEXT');
 }
+
+export const reviewKey = (id) => crypto.createHash('sha256').update(String(id)).digest('hex');
+
+// Conservación del contenido de Google (retention.js). `info_at` es la descarga del nombre y el enlace;
+// `last_sync`, la de la nota y el total; `full_sync`, la última vez que se renovaron todas las reseñas.
+const reviewColumns = db.prepare('PRAGMA table_info(reviews)').all().map((c) => c.name);
+if (!reviewColumns.includes('downloaded_at')) {
+  // De las copias que ya había no se sabe el día exacto. En la nube ninguna es anterior a su primer
+  // arranque; en un ordenador no hay forma de saberlo, así que se dan por caducadas.
+  const since = IS_LOCAL ? '1970-01-01T00:00:00.000Z' : '2026-12-22T13:41:00.000Z';
+  db.function('review_key', reviewKey);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.exec(`
+      ALTER TABLE reviews ADD COLUMN downloaded_at TEXT;
+      ALTER TABLE reviews ADD COLUMN own_key TEXT;
+      ALTER TABLE locations ADD COLUMN info_at TEXT;
+      ALTER TABLE locations ADD COLUMN full_sync TEXT;
+      ALTER TABLE locations ADD COLUMN sync_error TEXT;
+      INSERT OR IGNORE INTO review_own (review_key, location_id, draft, draft_source, published_by, published_by_panel)
+        SELECT review_key(id), location_id, draft, draft_source, published_by, COALESCE(published_by_panel, 0) FROM reviews
+        WHERE draft IS NOT NULL OR published_by IS NOT NULL OR published_by_panel = 1;
+      UPDATE reviews SET downloaded_at = '${since}', own_key = review_key(id);
+      UPDATE locations SET info_at = '${since}' WHERE title IS NOT NULL OR review_url IS NOT NULL;
+    `);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  db.exec('VACUUM'); // limpia restos de lo que se borró antes de activar secure_delete
+}
+db.exec(`
+  CREATE UNIQUE INDEX IF NOT EXISTS reviews_own_key ON reviews(own_key);
+  CREATE INDEX IF NOT EXISTS reviews_loc_downloaded ON reviews(location_id, downloaded_at);
+`);
 
 const upsertLoc = db.prepare(
   `INSERT INTO locations (id, short) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET short = excluded.short`,

@@ -143,7 +143,7 @@ export async function analyzeComplaints(location, reviews) {
   );
   const parsed = JSON.parse(text);
 
-  // Las citas salen de la base de datos, no del modelo: así son siempre textuales.
+  // De cada cita solo sale el identificador: el texto lo pone reports.js desde la base de datos.
   const temas = parsed.temas
     .map((t) => {
       const ids = [...new Set(t.resenas)].filter((n) => n >= 1 && n <= reviews.length);
@@ -152,10 +152,7 @@ export async function analyzeComplaints(location, reviews) {
         descripcion: t.descripcion,
         sugerencia: t.sugerencia,
         cuenta: ids.length,
-        ejemplos: ids.slice(0, 3).map((n) => {
-          const r = reviews[n - 1];
-          return { id: r.id, estrellas: r.stars, fecha: r.create_time.slice(0, 10), texto: r.comment };
-        }),
+        ejemplos: ids.slice(0, 3).map((n) => ({ id: reviews[n - 1].id })),
       };
     })
     .filter((t) => t.cuenta > 0)

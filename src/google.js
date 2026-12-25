@@ -16,6 +16,7 @@ async function accessToken() {
 
   const { clientId, clientSecret } = googleClient();
   const res = await fetch(TOKEN_URL, {
+    signal: AbortSignal.timeout(60_000),
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -39,6 +40,7 @@ async function accessToken() {
 
 async function api(url, options = {}) {
   const res = await fetch(url, {
+    signal: AbortSignal.timeout(60_000), // una petición colgada no puede parar las renovaciones
     ...options,
     headers: {
       Authorization: `Bearer ${await accessToken()}`,

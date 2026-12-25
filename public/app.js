@@ -298,5 +298,30 @@ $('#f-q').addEventListener('input', () => {
   searchTimer = setTimeout(refresh, 300);
 });
 
+// ---------- Aviso: copias de Google sin renovar ----------
+async function loadStorageAlert() {
+  if (!me.canManage) return;
+  const s = await api('/api/storage');
+  const el = $('#storage-alert');
+  el.hidden = s.level === 'ok';
+  if (el.hidden) return;
+  el.dataset.level = s.level;
+  const title = {
+    warning: 'No se están renovando las reseñas de Google',
+    urgent: `Urgente: las reseñas guardadas se borrarán el ${fmtDate(s.deleteAt)}`,
+    expired: 'Se han borrado reseñas guardadas porque no se han podido renovar',
+  }[s.level];
+  const deadline = s.level === 'warning' && s.deleteAt ? ` Si no se arregla antes del ${fmtDate(s.deleteAt)}, se borrarán del panel (en Google siguen).` : '';
+  const what = s.reconnect
+    ? 'Google ya no acepta nuestro acceso: hay que volver a conectar la cuenta (pasos en el README, «Si Google deja de responder»).'
+    : 'El panel lo reintenta solo. Si el aviso sigue mañana, hay que revisarlo.';
+  el.innerHTML = `<strong>${esc(title)}</strong>
+    <p>Locales: ${esc(s.locations.join(', '))}. Última actualización: ${s.lastSync ? fmtDate(s.lastSync) : 'ninguna'}.${esc(deadline)} ${esc(what)}
+    Los borradores y los ajustes no se borran.</p>
+    ${s.error ? `<details><summary>Detalle técnico</summary><p>${esc(s.error)}</p></details>` : ''}`;
+}
+document.addEventListener('resenas:synced', () => loadStorageAlert().catch(() => {}));
+loadStorageAlert().catch((e) => console.error(e));
+
 await loadLocations();
 await loadReviews();

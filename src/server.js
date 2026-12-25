@@ -8,6 +8,8 @@ import { putReply } from './google.js';
 import { syncAll } from './sync.js';
 import { AiNotConfiguredError, analyzeComplaints, MAX_TOPIC_REVIEWS, suggestReply } from './ai.js';
 import { compare, monthly, negativeReviews } from './tracking.js';
+import { purgeExpired, storageStatus } from './retention.js';
+import { withoutQuotes, withQuotes } from './reports.js';
 import { usageSummary } from './usage.js';
 import { sendCsv } from './csv.js';
 import { createPoint, getPoint, handleScan, qrPng, qrSummary, updatePoint } from './qr.js';
@@ -124,9 +126,18 @@ function buildFilter(q, user) {
 }
 
 const REVIEW_COLUMNS = `r.id, r.location_id, l.short AS location, r.reviewer, r.stars, r.comment,
-  r.create_time, r.update_time, r.reply, r.reply_time, r.draft, r.draft_source, r.published_by, l.read_only`;
+  r.create_time, r.update_time, r.reply, r.reply_time, o.draft, o.draft_source, o.published_by, l.read_only`;
+const REVIEW_FROM = `reviews r JOIN locations l ON l.id = r.location_id LEFT JOIN review_own o ON o.review_key = r.own_key`;
 
 // ---------- API ----------
+// Que el navegador no se quede copias de las reseñas en su caché.
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+app.get('/api/storage', allow('canManage'), (req, res) => res.json(storageStatus()));
+
 app.get('/api/locations', (req, res) => {
   const rows = db
     .prepare(
@@ -150,7 +161,7 @@ app.get('/api/reviews', (req, res) => {
   const total = db.prepare(`SELECT COUNT(*) AS n FROM reviews r ${sql}`).get(...params).n;
   const rows = db
     .prepare(
-      `SELECT ${REVIEW_COLUMNS} FROM reviews r JOIN locations l ON l.id = r.location_id
+      `SELECT ${REVIEW_COLUMNS} FROM ${REVIEW_FROM}
        ${sql} ORDER BY r.create_time DESC LIMIT ? OFFSET ?`,
     )
     .all(...params, pageSize, (page - 1) * pageSize);
@@ -161,7 +172,7 @@ app.get('/api/reviews.csv', (req, res) => {
   const { sql, params } = buildFilter(req.query, req.user);
   const rows = db
     .prepare(
-      `SELECT ${REVIEW_COLUMNS} FROM reviews r JOIN locations l ON l.id = r.location_id
+      `SELECT ${REVIEW_COLUMNS} FROM ${REVIEW_FROM}
        ${sql} ORDER BY r.create_time DESC`,
     )
     .all(...params);
@@ -182,6 +193,12 @@ app.post(
 );
 
 const getReview = db.prepare(`SELECT r.*, l.short, l.title, l.read_only FROM reviews r JOIN locations l ON l.id = r.location_id WHERE r.id = ?`);
+const saveDraft = db.prepare(`
+  INSERT INTO review_own (review_key, location_id, draft, draft_source) VALUES (?, ?, ?, ?)
+  ON CONFLICT(review_key) DO UPDATE SET draft = excluded.draft, draft_source = excluded.draft_source`);
+const savePublished = db.prepare(`
+  INSERT INTO review_own (review_key, location_id, published_by, published_by_panel) VALUES (?, ?, ?, 1)
+  ON CONFLICT(review_key) DO UPDATE SET draft = NULL, draft_source = NULL, published_by = excluded.published_by, published_by_panel = 1`);
 const getSettings = db.prepare('SELECT * FROM reply_settings WHERE location_id = ?');
 
 function reviewOr404(req) {
@@ -203,7 +220,7 @@ app.post(
   wrap(async (req, res) => {
     const review = writableReview(req);
     const { text, costUsd } = await suggestReply(review, review, getSettings.get(review.location_id));
-    db.prepare("UPDATE reviews SET draft = ?, draft_source = 'ia' WHERE id = ?").run(text, review.id);
+    saveDraft.run(review.own_key, review.location_id, text, 'ia');
     res.json({ draft: text, costUsd });
   }),
 );
@@ -212,13 +229,9 @@ app.put(
   '/api/reviews/:id/draft',
   allow('canReply'),
   wrap(async (req, res) => {
-    writableReview(req);
+    const review = writableReview(req);
     const text = String(req.body?.draft ?? '').trim();
-    db.prepare("UPDATE reviews SET draft = ?, draft_source = CASE WHEN ? = '' THEN NULL ELSE 'manual' END WHERE id = ?").run(
-      text || null,
-      text,
-      req.params.id,
-    );
+    saveDraft.run(review.own_key, review.location_id, text || null, text ? 'manual' : null);
     res.json({ ok: true });
   }),
 );
@@ -233,9 +246,12 @@ app.post(
     if (!text) return res.status(400).json({ error: 'La respuesta está vacía.' });
     if (text.length > 4000) return res.status(400).json({ error: 'La respuesta supera los 4.000 caracteres.' });
     const reply = await putReply(review.name, text);
-    db.prepare(
-      'UPDATE reviews SET reply = ?, reply_time = ?, draft = NULL, draft_source = NULL, published_by_panel = 1, published_by = ? WHERE id = ?',
-    ).run(reply?.comment ?? text, reply?.updateTime ?? new Date().toISOString(), req.user.username, review.id);
+    db.prepare('UPDATE reviews SET reply = ?, reply_time = ? WHERE id = ?').run(
+      reply?.comment ?? text,
+      reply?.updateTime ?? new Date().toISOString(),
+      review.id,
+    );
+    savePublished.run(review.own_key, review.location_id, req.user.username);
     res.json({ ok: true, reply: reply?.comment ?? text });
   }),
 );
@@ -324,7 +340,7 @@ app.get(
   wrap(async (req, res) => {
     locationOr404(req);
     const row = latestReport.get(req.params.loc);
-    res.json(row ? { ...row, report: JSON.parse(row.report) } : null);
+    res.json(row ? { ...row, report: withQuotes(JSON.parse(row.report)) } : null);
   }),
 );
 
@@ -340,12 +356,12 @@ app.post(
       return res.status(400).json({ error: `Solo hay ${all.length} reseñas negativas con texto en ese periodo; no da para sacar temas.` });
     }
     const sample = all.slice(0, MAX_TOPIC_REVIEWS);
-    const report = await analyzeComplaints(loc, sample);
+    const report = withoutQuotes(await analyzeComplaints(loc, sample));
     const createdAt = new Date().toISOString();
     db.prepare(
       'INSERT INTO topic_reports (location_id, days, analyzed, available, created_at, report) VALUES (?, ?, ?, ?, ?, ?)',
     ).run(loc.id, days, sample.length, all.length, createdAt, JSON.stringify(report));
-    res.json({ days, analyzed: sample.length, available: all.length, created_at: createdAt, report });
+    res.json({ days, analyzed: sample.length, available: all.length, created_at: createdAt, report: withQuotes(report) });
   }),
 );
 
@@ -377,7 +393,7 @@ const RETRY_MS = 60 * 60 * 1000;
 let lastAttempt = 0;
 async function autoSync() {
   const { oldest, missing } = db
-    .prepare('SELECT MIN(last_sync) AS oldest, SUM(last_sync IS NULL OR review_url IS NULL) AS missing FROM locations')
+    .prepare('SELECT MIN(last_sync) AS oldest, SUM(last_sync IS NULL OR full_sync IS NULL OR review_url IS NULL) AS missing FROM locations')
     .get();
   const due = missing > 0 || !locationsDiscovered() || Date.now() - Date.parse(oldest) >= SYNC_EVERY_HOURS * 3600 * 1000;
   if (!due || Date.now() - lastAttempt < RETRY_MS) return;
@@ -389,6 +405,16 @@ async function autoSync() {
     console.error('Falló la sincronización automática (se reintenta en 1 hora):', error.message);
   }
 }
+
+// Se borra lo caducado antes de enseñar nada y después cada 15 minutos, aunque Google no responda.
+purgeExpired();
+setInterval(() => {
+  try {
+    purgeExpired();
+  } catch (error) {
+    console.error('No se pudieron borrar las copias caducadas (se reintenta en 15 minutos):', error.message);
+  }
+}, 15 * 60 * 1000);
 
 app.listen(PORT, HOST, () => {
   console.log(`Panel de reseñas en http://${HOST}:${PORT}`);
