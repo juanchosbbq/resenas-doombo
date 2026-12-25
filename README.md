@@ -21,7 +21,9 @@ Qué hace:
 
 - Copia de Google las reseñas de todos los locales de la cuenta a una base de datos local (`data/resenas.db`).
 - Una tarjeta por local con la nota, el total, las reseñas de los últimos 30 días y las que faltan por responder.
-- Lista con filtros por local, periodo, estado (respondida o no), estrellas, con o sin texto y búsqueda,
+- Las reseñas antiguas que el cliente edita o vuelve a enviar se cuentan aparte ("Actualizadas este mes"), con un
+  enlace para verlas. No suman como nuevas ni entran en las medias del mes.
+- Lista con filtros por local, periodo, tipo (nuevas o actualizadas), estado (respondida o no), estrellas, con o sin texto y búsqueda,
   y exportación a CSV (se abre bien en Excel).
 - Respuesta a cada reseña: escribirla a mano o pedir una **sugerencia a la IA** (Claude), guardarla como
   borrador y **publicarla en Google solo tras confirmarlo**. La IA nunca publica sola.

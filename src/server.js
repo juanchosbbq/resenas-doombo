@@ -105,12 +105,21 @@ function buildFilter(q, user) {
   // (p. ej. del 1 nov 00:00 de Madrid al 23 nov 00:00). Se admite también una fecha suelta (UTC).
   const from = toInstant(q.from, 0);
   const to = toInstant(q.to, 1);
+  // Actualizadas: escritas antes del periodo y editadas por el cliente dentro de él. Van aparte de las
+  // nuevas, así ninguna reseña cuenta dos veces. Responder no cambia `update_time`. Sin `from`, las
+  // editadas en un día posterior al que se escribieron.
+  const updated = q.kind === 'updated';
+  const time = updated ? 'r.update_time' : 'r.create_time';
+  if (updated && from) {
+    where.push('r.create_time < ?');
+    params.push(from);
+  } else if (updated) where.push('substr(r.update_time, 1, 10) > substr(r.create_time, 1, 10)');
   if (from) {
-    where.push('r.create_time >= ?');
+    where.push(`${time} >= ?`);
     params.push(from);
   }
   if (to) {
-    where.push('r.create_time < ?');
+    where.push(`${time} < ?`);
     params.push(to);
   }
   if (q.replied === 'yes') where.push('r.reply IS NOT NULL');
@@ -122,7 +131,7 @@ function buildFilter(q, user) {
     const like = `%${q.q}%`;
     params.push(like, like, like);
   }
-  return { sql: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
+  return { sql: where.length ? `WHERE ${where.join(' AND ')}` : '', params, order: `${time} DESC` };
 }
 
 const REVIEW_COLUMNS = `r.id, r.location_id, l.short AS location, r.reviewer, r.stars, r.comment,
@@ -138,7 +147,16 @@ app.use('/api', (req, res, next) => {
 
 app.get('/api/storage', allow('canManage'), (req, res) => res.json(storageStatus()));
 
+// Primer instante del mes en curso en España, como lo calcula el navegador al filtrar por "Mes actual".
+function madridMonthStart(now = new Date()) {
+  const madrid = (d) => d.toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' }); // AAAA-MM-DD HH:MM:SS
+  const first = `${madrid(now).slice(0, 7)}-01`;
+  const winter = new Date(`${first}T00:00:00+01:00`);
+  return (madrid(winter) === `${first} 00:00:00` ? winter : new Date(`${first}T00:00:00+02:00`)).toISOString();
+}
+
 app.get('/api/locations', (req, res) => {
+  const monthStart = madridMonthStart();
   const rows = db
     .prepare(
       `SELECT l.id, l.short, l.title, l.average, l.total, l.last_sync, l.read_only,
@@ -147,40 +165,42 @@ app.get('/api/locations', (req, res) => {
         (SELECT COUNT(*) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', '-30 days')) AS last30,
         (SELECT ROUND(AVG(stars), 2) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', '-30 days')) AS avg30,
         (SELECT COUNT(*) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', 'start of month')) AS month_count,
-        (SELECT ROUND(AVG(stars), 2) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', 'start of month')) AS month_avg
+        (SELECT ROUND(AVG(stars), 2) FROM reviews r WHERE r.location_id = l.id AND r.create_time >= date('now', 'start of month')) AS month_avg,
+        (SELECT COUNT(*) FROM reviews r WHERE r.location_id = l.id AND r.update_time >= ? AND r.create_time < ?) AS month_updated
        FROM locations l ORDER BY l.read_only, l.short`,
     )
-    .all();
+    .all(monthStart, monthStart);
   res.json(rows.filter((l) => canSee(req.user, l.id)));
 });
 
 app.get('/api/reviews', (req, res) => {
-  const { sql, params } = buildFilter(req.query, req.user);
+  const { sql, params, order } = buildFilter(req.query, req.user);
   const pageSize = 30;
   const page = Math.max(1, Number(req.query.page) || 1);
   const total = db.prepare(`SELECT COUNT(*) AS n FROM reviews r ${sql}`).get(...params).n;
   const rows = db
     .prepare(
       `SELECT ${REVIEW_COLUMNS} FROM ${REVIEW_FROM}
-       ${sql} ORDER BY r.create_time DESC LIMIT ? OFFSET ?`,
+       ${sql} ORDER BY ${order} LIMIT ? OFFSET ?`,
     )
     .all(...params, pageSize, (page - 1) * pageSize);
   res.json({ total, page, pageSize, reviews: rows });
 });
 
 app.get('/api/reviews.csv', (req, res) => {
-  const { sql, params } = buildFilter(req.query, req.user);
+  const { sql, params, order } = buildFilter(req.query, req.user);
   const rows = db
     .prepare(
       `SELECT ${REVIEW_COLUMNS} FROM ${REVIEW_FROM}
-       ${sql} ORDER BY r.create_time DESC`,
+       ${sql} ORDER BY ${order}`,
     )
     .all(...params);
   sendCsv(
     res,
     'resenas',
-    ['Fecha', 'Local', 'Autor', 'Estrellas', 'Reseña', 'Respuesta', 'Fecha respuesta'],
-    rows.map((r) => [r.create_time.slice(0, 10), r.location, r.reviewer, r.stars, r.comment, r.reply, r.reply_time?.slice(0, 10)]),
+    ['Fecha', 'Local', 'Autor', 'Estrellas', 'Reseña', 'Respuesta', 'Fecha respuesta', 'Actualizada'],
+    rows.map((r) => [r.create_time.slice(0, 10), r.location, r.reviewer, r.stars, r.comment, r.reply, r.reply_time?.slice(0, 10),
+      r.update_time.slice(0, 10) > r.create_time.slice(0, 10) ? r.update_time.slice(0, 10) : null]),
   );
 });
 
