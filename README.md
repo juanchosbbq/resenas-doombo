@@ -33,8 +33,8 @@ Qué hace:
 
 - **Equipos**: resumen de un mes por local frente a su mes anterior, con una hoja imprimible para el equipo.
   Sin clasificación, cupos de reseñas ni nombres de empleados (lo prohíben las normas de Google).
-- **Accesos por local**: el administrador entra como `admin` y crea un usuario por encargado, que ve solo sus
-  locales y publica en Google solo si se le permite. Las contraseñas las genera el panel y se ven una vez.
+- **Accesos**: `admin` crea usuarios de cuatro tipos: administrador, controlador (todo menos gestionar usuarios),
+  encargado (sus locales; publica solo si se le permite) y solo lectura. Las contraseñas las genera el panel y se ven una vez.
 - **Descargas** para Excel (CSV): las reseñas filtradas, la comparativa del periodo y la evolución mensual de
   todos los locales.
 - **Códigos QR** por local y zona (mesas, barra, ticket…): llevan directo a dejar la reseña en Google y

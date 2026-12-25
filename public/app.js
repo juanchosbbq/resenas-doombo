@@ -1,5 +1,5 @@
 // Panel de reseñas: interfaz en JavaScript sin framework.
-import { $, api, esc, toast } from './comun.js';
+import { $, api, esc, me, toast } from './comun.js';
 import { mountDateRange } from './daterange.js';
 
 const state = {
@@ -64,7 +64,7 @@ function renderCards() {
     ? `Última actualización desde Google: ${new Date(last).toLocaleString('es-ES')}`
     : 'Aún no se ha actualizado desde Google';
 }
-const settingsLink = (l) => `<span class="link-btn admin-only" role="button" tabindex="0" data-settings="${l.id}">Ajustes</span>`;
+const settingsLink = (l) => `<span class="link-btn manage-only" role="button" tabindex="0" data-settings="${l.id}">Ajustes</span>`;
 
 async function loadLocations() {
   state.locations = await api('/api/locations');
@@ -84,6 +84,7 @@ function reviewHtml(r) {
       : '<span class="pill pill-bad">Sin responder</span>';
 
   if (r.read_only) return reviewShell(r, text, status, r.reply ? replyHtml(r) : '', '<span class="muted">Se responde en Joombo (solo lectura)</span>');
+  if (!me.canReply) return reviewShell(r, text, status, r.reply ? replyHtml(r) : '');
 
   const body = r.reply
     ? `${replyHtml(r)}

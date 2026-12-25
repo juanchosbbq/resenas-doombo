@@ -16,8 +16,8 @@ function pointRow(p) {
     <td class="n">${when(p.last_scan)}</td>
     <td><div class="qr-actions">
       ${p.active ? `<button class="link-btn" data-qr-show="${p.id}">Ver QR</button>` : ''}
-      <button class="link-btn admin-only" data-qr-rename="${p.id}">Renombrar</button>
-      <button class="link-btn admin-only" data-qr-toggle="${p.id}">${p.active ? 'Retirar' : 'Reactivar'}</button>
+      <button class="link-btn manage-only" data-qr-rename="${p.id}">Renombrar</button>
+      <button class="link-btn manage-only" data-qr-toggle="${p.id}">${p.active ? 'Retirar' : 'Reactivar'}</button>
     </div></td>
   </tr>`;
 }
@@ -29,7 +29,7 @@ function render() {
       <div class="qr-loc-head">
         <h2>${esc(l.short)}</h2>
         <span class="muted">${num(l.scans)} ${l.scans === 1 ? 'escaneo' : 'escaneos'} · ${num(l.reviews)} ${l.reviews === 1 ? 'reseña nueva' : 'reseñas nuevas'}</span>
-        <button class="btn admin-only" data-qr-add="${l.id}">Añadir zona</button>
+        <button class="btn manage-only" data-qr-add="${l.id}">Añadir zona</button>
       </div>
       ${l.ready ? '' : '<p class="qr-alert">Falta el enlace de reseñas de este local. Pulsa «Actualizar desde Google» antes de usar sus QR.</p>'}
       <div class="table-wrap"><table class="data-table">

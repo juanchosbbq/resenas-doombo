@@ -21,7 +21,7 @@
       </div>
       <div>
         <p class="muted login-only">Has entrado como <strong id="who"></strong> · <button class="link-btn" id="btn-logout">Salir</button></p>
-        <button id="btn-sync" class="btn btn-inverse admin-only">Actualizar desde Google</button>
+        <button id="btn-sync" class="btn btn-inverse manage-only">Actualizar desde Google</button>
         <p class="muted" id="sync-info">—</p>
       </div>
     </div>
@@ -75,7 +75,7 @@
     </div>
     <div class="topics-box">
       <div class="filter-row">
-        <label class="admin-only">Periodo
+        <label class="manage-only">Periodo
           <select id="t-days">
             <option value="30">Últimos 30 días</option>
             <option value="90" selected>Últimos 90 días</option>
@@ -83,17 +83,17 @@
             <option value="365">Último año</option>
           </select>
         </label>
-        <button class="btn btn-primary admin-only" id="btn-topics">Analizar quejas con IA</button>
+        <button class="btn btn-primary manage-only" id="btn-topics">Analizar quejas con IA</button>
         <span class="muted" id="topics-meta"></span>
       </div>
       <div id="topics-result"></div>
     </div>
 
-    <div class="section-title section-gap admin-only">
+    <div class="section-title section-gap manage-only">
       <p class="kicker">Gasto de la IA</p>
     </div>
-    <div class="usage-box admin-only" id="usage-box"></div>
-    <p class="muted note-line admin-only">Estimación con las tarifas públicas de la API de Anthropic, en dólares. La factura real está en console.anthropic.com, donde también puedes fijar un límite de gasto mensual.</p>
+    <div class="usage-box manage-only" id="usage-box"></div>
+    <p class="muted note-line manage-only">Estimación con las tarifas públicas de la API de Anthropic, en dólares. La factura real está en console.anthropic.com, donde también puedes fijar un límite de gasto mensual.</p>
   </main>
 
   <main id="view-equipos" hidden>
@@ -116,10 +116,10 @@
 
   <main id="view-accesos" hidden>
     <div class="qr-loc-head">
-      <p class="kicker">Accesos por local</p>
+      <p class="kicker">Usuarios y permisos</p>
       <button class="btn btn-primary" id="btn-user-add">Nuevo usuario</button>
     </div>
-    <p class="muted note-line">Cada usuario ve solo sus locales: reseñas, seguimiento, descargas y QR. Los ajustes, la sincronización, el análisis con IA y los accesos son solo del administrador.</p>
+    <p class="muted note-line">El usuario <strong>admin</strong> no aparece en la lista: entra con la contraseña del panel que está configurada en Railway y no se puede eliminar desde aquí.</p>
     <div class="table-wrap users-wrap"><table class="data-table" id="users-table"></table></div>
   </main>
 
@@ -234,9 +234,16 @@
       <label>Usuario
         <input name="username" maxlength="30" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="chamberi">
       </label>
-      <fieldset><legend>Locales que puede ver</legend><div id="user-locations" class="checks"></div></fieldset>
-      <label class="check"><input type="checkbox" name="canPublish"> Puede publicar respuestas en Google</label>
-      <p class="muted">Sin este permiso solo puede guardar borradores.</p>
+      <label>Tipo de usuario <select name="role" id="user-role"></select></label>
+      <p class="muted" id="user-role-help" aria-live="polite"></p>
+      <fieldset id="user-where"><legend>Locales que puede ver</legend>
+        <label class="check"><input type="checkbox" name="allLocations"> Todos, también los que se añadan</label>
+        <div id="user-locations" class="checks"></div>
+      </fieldset>
+      <div id="user-publish">
+        <label class="check"><input type="checkbox" name="canPublish"> Puede publicar respuestas en Google</label>
+        <p class="muted">Sin este permiso solo puede guardar borradores.</p>
+      </div>
       <p class="qr-alert" id="user-error" role="alert" hidden></p>
       <div class="dlg-actions">
         <button type="button" class="btn btn-ghost" id="user-cancel">Cancelar</button>

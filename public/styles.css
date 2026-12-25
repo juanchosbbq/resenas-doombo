@@ -313,14 +313,14 @@ blockquote {
 }
 
 /* ---------- Accesos ---------- */
-body:not(.is-admin) .admin-only, body:not(.has-login) .login-only, body:not(.can-publish) [data-publish] { display: none !important; }
+body:not(.is-admin) .admin-only, body:not(.can-manage) .manage-only, body:not(.has-login) .login-only, body:not(.can-publish) [data-publish] { display: none !important; }
 .topbar .login-only { margin: 0 0 var(--space-2); }
 .topbar .link-btn { color: var(--rojo-claro); }
 .users-wrap { margin-top: var(--space-4); }
 .data-table tbody th.username { text-transform: none; font-family: var(--font-sans); font-weight: 700; font-size: 15px; }
 dialog fieldset { border: var(--borde) solid var(--negro); margin: 0; padding: var(--space-3); }
 dialog legend { font-family: var(--font-display); font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: var(--negro); }
-.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-2); }
+.checks { margin-top: var(--space-2); display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-2); }
 dialog label.check { display: flex; align-items: center; gap: var(--space-2); font: 15px/1.3 var(--font-sans); letter-spacing: 0; text-transform: none; }
 .check input { width: 18px; height: 18px; flex: none; accent-color: var(--rojo-brasa); }
 .password { margin: 0; padding: var(--space-3); background: var(--rosa-suave); font: 700 24px/1.2 monospace; text-align: center; user-select: all; }

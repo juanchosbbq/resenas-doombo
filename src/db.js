@@ -101,6 +101,11 @@ if (!locationColumns.includes('read_only')) db.exec('ALTER TABLE locations ADD C
 export const locationsDiscovered = () => db.prepare('PRAGMA user_version').get().user_version >= 1;
 export const markLocationsDiscovered = () => db.exec('PRAGMA user_version = 1');
 
+// Tipo de usuario (los permisos de cada uno están en users.js). Quien ya existía era encargado.
+const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+if (!userColumns.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'local'");
+if (!userColumns.includes('all_locations')) db.exec('ALTER TABLE users ADD COLUMN all_locations INTEGER NOT NULL DEFAULT 0');
+
 // Quién publicó cada respuesta desde el panel.
 if (!db.prepare('PRAGMA table_info(reviews)').all().some((c) => c.name === 'published_by')) {
   db.exec('ALTER TABLE reviews ADD COLUMN published_by TEXT');

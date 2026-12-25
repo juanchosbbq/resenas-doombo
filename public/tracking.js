@@ -29,7 +29,7 @@ function showView() {
   document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-current', t.dataset.view === view ? 'page' : 'false'));
   if (view === 'seguimiento' && !state.loaded) loadTracking();
   else if (view === 'seguimiento') renderCharts();
-  if (view === 'seguimiento' && me.admin) loadUsage().catch((e) => toast(e.message, true));
+  if (view === 'seguimiento' && me.canManage) loadUsage().catch((e) => toast(e.message, true));
 }
 window.addEventListener('hashchange', showView);
 
