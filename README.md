@@ -4,7 +4,7 @@ Herramienta interna para gestionar las reseñas de Google de los locales y motiv
 
 Locales del piloto: Las Tablas, Valladolid, San Leopoldo y Chamberí. Los otros 6, que usan Joombo, se ven
 en **solo lectura**: se responden en Joombo y no tienen QR propios, para no pisarse. Las excepciones son
-Majadahonda y Malasaña, que también se pueden responder desde aquí (`REPLY_HERE` en `src/config.js`).
+Majadahonda, Malasaña y Pozuelo, que también se pueden responder desde aquí (`REPLY_HERE` en `src/config.js`).
 
 Prioridades:
 
