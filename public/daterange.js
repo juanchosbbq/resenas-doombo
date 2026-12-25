@@ -123,6 +123,10 @@ export function mountDateRange(root, { preset = '30', presets = PRESETS, onChang
   }
 
   return {
+    set(p) {
+      sel.value = p;
+      applyPreset(p);
+    },
     // Límites como instantes ISO: desde las 00:00 locales del primer día hasta las 00:00 del día siguiente al último.
     range() {
       const prev = previousDates(sel.value, from.value, to.value);

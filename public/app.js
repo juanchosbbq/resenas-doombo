@@ -23,7 +23,7 @@ function queryString(extra = {}) {
   const { from, to } = dates.range();
   if (from) q.set('from', from);
   if (to) q.set('to', to);
-  for (const id of ['replied', 'text', 'q']) {
+  for (const id of ['kind', 'replied', 'text', 'q']) {
     const v = $(`#f-${id}`).value.trim();
     if (v) q.set(id, v);
   }
@@ -56,6 +56,7 @@ function renderCards() {
         <div class="card-rating">${fmtNum(l.average, 1)} <small>★ · ${fmtNum(l.total)} reseñas</small></div>
         <div class="card-stats"><span>Últimos 30 días: ${fmtNum(l.last30)} (media ${fmtNum(l.avg30, 1)})</span></div>
         <div class="card-stats"><span>Mes actual: ${fmtNum(l.month_count)} (media ${fmtNum(l.month_avg, 1)})</span></div>
+        <div class="card-stats"><span>Actualizadas este mes: ${l.month_updated ? `<span class="link-btn" role="button" tabindex="0" data-updated="${l.id}" aria-label="Ver las ${l.month_updated} actualizadas de ${esc(l.short)}">${fmtNum(l.month_updated)} · Ver</span>` : '0'}</span></div>
         <div class="card-stats">${pending}</div>
       </button>`;
     })
@@ -74,6 +75,7 @@ async function loadLocations() {
 }
 
 // ---------- Lista de reseñas ----------
+const wasUpdated = (r) => r.update_time.slice(0, 10) > r.create_time.slice(0, 10);
 function reviewHtml(r) {
   const text = r.comment
     ? `<p class="review-text">${esc(r.comment)}</p>`
@@ -103,7 +105,7 @@ function reviewShell(r, text, status, body, note = '') {
     <div class="review-head">
       ${starsHtml(r.stars)}
       <span class="author">${esc(r.reviewer)}</span>
-      <span class="muted">· ${esc(r.location)} · ${fmtDate(r.create_time)}</span>
+      <span class="muted">· ${esc(r.location)} · ${wasUpdated(r) ? `Escrita el ${fmtDate(r.create_time)} · <strong>Actualizada el ${fmtDate(r.update_time)}</strong>` : fmtDate(r.create_time)}</span>
       <span class="right">${status}</span>
     </div>
     ${text}
@@ -156,6 +158,7 @@ async function loadReviews() {
 
 const refresh = () => {
   state.page = 1;
+  $('#kind-note').hidden = $('#f-kind').value !== 'updated';
   loadReviews();
 };
 
@@ -222,12 +225,24 @@ async function openSettings(locId) {
 }
 
 document.addEventListener('click', (ev) => {
-  const t = ev.target.closest('button, [data-settings]');
+  const t = ev.target.closest('button, [data-settings], [data-updated]');
   if (!t) return;
 
   if (t.dataset.settings) {
     ev.stopPropagation();
     return openSettings(t.dataset.settings);
+  }
+  if (t.dataset.updated) {
+    // Las actualizadas de este local este mes, sin otros filtros que puedan esconder alguna.
+    state.loc = new Set([t.dataset.updated]);
+    state.stars.clear();
+    for (const id of ['replied', 'text', 'q']) $(`#f-${id}`).value = '';
+    $('#f-kind').value = 'updated';
+    dates.set('month');
+    renderCards();
+    renderChips();
+    refresh();
+    return $('.filters').scrollIntoView({ behavior: 'smooth' });
   }
   if (t.dataset.card || t.dataset.loc !== undefined) {
     const id = t.dataset.card ?? t.dataset.loc;
@@ -291,7 +306,14 @@ $('#btn-csv').addEventListener('click', (ev) => {
   window.location.href = `/api/reviews.csv?${queryString()}`;
 });
 
-for (const id of ['#f-replied', '#f-text']) $(id).addEventListener('change', refresh);
+// Los enlaces de las tarjetas también funcionan con el teclado (van dentro de un botón).
+document.addEventListener('keydown', (ev) => {
+  if ((ev.key !== 'Enter' && ev.key !== ' ') || !ev.target.matches('[data-settings], [data-updated]')) return;
+  ev.preventDefault();
+  ev.target.click();
+});
+
+for (const id of ['#f-kind', '#f-replied', '#f-text']) $(id).addEventListener('change', refresh);
 let searchTimer;
 $('#f-q').addEventListener('input', () => {
   clearTimeout(searchTimer);

@@ -136,6 +136,13 @@
       <div class="filter-row">
         <div id="f-dates"></div>
 
+        <label>Tipo
+          <select id="f-kind">
+            <option value="">Nuevas</option>
+            <option value="updated">Actualizadas por el cliente</option>
+          </select>
+        </label>
+
         <label>Estado
           <select id="f-replied">
             <option value="">Todas</option>
@@ -164,6 +171,8 @@
         <a class="btn btn-ghost" id="btn-csv" href="#">Descargar reseñas</a>
       </div>
     </section>
+
+    <p class="muted note-line" id="kind-note" hidden>Reseñas escritas antes de este periodo que el cliente ha editado o vuelto a enviar dentro de él. No cuentan como nuevas. Google no dice qué cambió ni qué nota tenían antes.</p>
 
     <section id="review-list" aria-live="polite"></section>
     <nav class="pager" id="pager" aria-label="Páginas"></nav>
