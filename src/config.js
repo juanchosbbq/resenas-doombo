@@ -46,6 +46,10 @@ export const LOCATIONS = [
   { id: '8173102675125879325', short: 'Chamberí' },
 ];
 
+// Locales de Joombo que además se pueden responder desde aquí. Siguen siendo de Joombo para todo lo demás
+// (etiqueta, QR, ajustes). Antes de publicar en ellos se mira en Google que Joombo no haya respondido ya.
+export const REPLY_HERE = ['3520452872169503078']; // Majadahonda
+
 // Nombre corto de los locales que se descubren, buscándolo en el título de la ficha o en su dirección.
 export const OTHER_NAMES = ['Embajadores', 'Gabriel Lobo', 'Goya', 'Majadahonda', 'Malasaña', 'Pozuelo'];
 

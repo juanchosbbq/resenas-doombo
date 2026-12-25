@@ -113,6 +113,11 @@ export async function listReviews(accountName, locationId, onPage) {
   return summary;
 }
 
+// Respuesta que tiene ahora mismo una reseña en Google, o null si no tiene.
+export async function currentReply(reviewName) {
+  return (await api(`https://mybusiness.googleapis.com/v4/${reviewName}`)).reviewReply ?? null;
+}
+
 // Publica (o sustituye) la respuesta del negocio a una reseña. Es visible al público en Google.
 export async function putReply(reviewName, comment) {
   return api(`https://mybusiness.googleapis.com/v4/${reviewName}/reply`, {

@@ -1,10 +1,10 @@
 // Servidor del panel de reseñas.
 import express from 'express';
 import { db, locationsDiscovered } from './db.js';
-import { APP_PASSWORD, HOST, IS_LOCAL, PORT, PUBLIC_DIR, SYNC_EVERY_HOURS } from './config.js';
+import { APP_PASSWORD, HOST, IS_LOCAL, PORT, PUBLIC_DIR, REPLY_HERE, SYNC_EVERY_HOURS } from './config.js';
 import { allow, handleLogin, handleLogout, MIN_PASSWORD_LENGTH, requireUser, sameOriginOnly } from './security.js';
 import { canSee, createUser, deleteUser, listUsers, resetPassword, updateUser } from './users.js';
-import { putReply } from './google.js';
+import { currentReply, putReply } from './google.js';
 import { syncAll } from './sync.js';
 import { AiNotConfiguredError, analyzeComplaints, MAX_TOPIC_REVIEWS, suggestReply } from './ai.js';
 import { compare, monthly, negativeReviews } from './tracking.js';
@@ -134,8 +134,10 @@ function buildFilter(q, user) {
   return { sql: where.length ? `WHERE ${where.join(' AND ')}` : '', params, order: `${time} DESC` };
 }
 
+// Los locales de Joombo no se responden desde aquí, salvo los de REPLY_HERE.
+const LOCKED = `(l.read_only = 1 AND l.id NOT IN (${REPLY_HERE.map((id) => `'${id}'`).join(', ') || "''"})) AS read_only`;
 const REVIEW_COLUMNS = `r.id, r.location_id, l.short AS location, r.reviewer, r.stars, r.comment,
-  r.create_time, r.update_time, r.reply, r.reply_time, o.draft, o.draft_source, o.published_by, l.read_only`;
+  r.create_time, r.update_time, r.reply, r.reply_time, o.draft, o.draft_source, o.published_by, ${LOCKED}`;
 const REVIEW_FROM = `reviews r JOIN locations l ON l.id = r.location_id LEFT JOIN review_own o ON o.review_key = r.own_key`;
 
 // ---------- API ----------
@@ -212,7 +214,7 @@ app.post(
   }),
 );
 
-const getReview = db.prepare(`SELECT r.*, l.short, l.title, l.read_only FROM reviews r JOIN locations l ON l.id = r.location_id WHERE r.id = ?`);
+const getReview = db.prepare(`SELECT r.*, l.short, l.title, l.read_only AS joombo, ${LOCKED} FROM reviews r JOIN locations l ON l.id = r.location_id WHERE r.id = ?`);
 const saveDraft = db.prepare(`
   INSERT INTO review_own (review_key, location_id, draft, draft_source) VALUES (?, ?, ?, ?)
   ON CONFLICT(review_key) DO UPDATE SET draft = excluded.draft, draft_source = excluded.draft_source`);
@@ -265,6 +267,14 @@ app.post(
     const text = String(req.body?.text ?? '').trim();
     if (!text) return res.status(400).json({ error: 'La respuesta está vacía.' });
     if (text.length > 4000) return res.status(400).json({ error: 'La respuesta supera los 4.000 caracteres.' });
+    if (review.joombo) {
+      // Joombo también puede haber respondido desde la última sincronización: no se pisa su respuesta.
+      const live = await currentReply(review.name);
+      if ((live?.comment ?? null) !== review.reply) {
+        db.prepare('UPDATE reviews SET reply = ?, reply_time = ? WHERE id = ?').run(live?.comment ?? null, live?.updateTime ?? null, review.id);
+        return res.status(409).json({ error: 'La respuesta de esta reseña ha cambiado en Google (seguramente desde Joombo). No se ha publicado nada: recarga la página para verla.' });
+      }
+    }
     const reply = await putReply(review.name, text);
     db.prepare('UPDATE reviews SET reply = ?, reply_time = ? WHERE id = ?').run(
       reply?.comment ?? text,
