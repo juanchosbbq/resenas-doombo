@@ -110,7 +110,8 @@ El panel avisa arriba, a administradores y controladores, si pasa día y medio s
 Google ya no acepta el acceso:
 
 1. En tu ordenador, ejecuta `scripts\prueba-google.ps1` e inicia sesión con la cuenta que gestiona las fichas.
-2. Ejecuta `scripts\variables-nube.ps1` y copia en Railway, servicio > **Variables**, el nuevo `GOOGLE_REFRESH_TOKEN`.
+2. Ejecuta `scripts\variables-nube.ps1` y, en Railway, servicio > **Variables**, cambia **solo** el valor de
+   `GOOGLE_REFRESH_TOKEN`. No pegues el resto: cambiaría la contraseña del panel y quitaría `PUBLIC_URL`.
 3. Despliega. El panel actualiza solo al arrancar y el aviso desaparece.
 
 Las credenciales y la base de datos nunca se suben al repositorio (ver `.gitignore`).
