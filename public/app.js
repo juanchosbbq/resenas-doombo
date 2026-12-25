@@ -55,6 +55,7 @@ function renderCards() {
         <div class="card-head"><span class="card-name">${esc(l.short)}</span>${l.read_only ? '<span class="pill pill-neutral">Joombo</span>' : settingsLink(l)}</div>
         <div class="card-rating">${fmtNum(l.average, 1)} <small>★ · ${fmtNum(l.total)} reseñas</small></div>
         <div class="card-stats"><span>Últimos 30 días: ${fmtNum(l.last30)} (media ${fmtNum(l.avg30, 1)})</span></div>
+        <div class="card-stats"><span>Mes actual: ${fmtNum(l.month_count)} (media ${fmtNum(l.month_avg, 1)})</span></div>
         <div class="card-stats">${pending}</div>
       </button>`;
     })
