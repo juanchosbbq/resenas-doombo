@@ -2,7 +2,7 @@
 import express from 'express';
 import { db, locationsDiscovered } from './db.js';
 import { APP_PASSWORD, HOST, IS_LOCAL, PORT, PUBLIC_DIR, SYNC_EVERY_HOURS } from './config.js';
-import { adminOnly, handleLogin, handleLogout, MIN_PASSWORD_LENGTH, requireUser, sameOriginOnly } from './security.js';
+import { allow, handleLogin, handleLogout, MIN_PASSWORD_LENGTH, requireUser, sameOriginOnly } from './security.js';
 import { canSee, createUser, deleteUser, listUsers, resetPassword, updateUser } from './users.js';
 import { putReply } from './google.js';
 import { syncAll } from './sync.js';
@@ -51,20 +51,20 @@ const wrap = (fn) => (req, res) =>
 
 // ---------- Quién ha entrado y usuarios ----------
 app.get('/api/me', (req, res) => {
-  const { username, admin, canPublish } = req.user;
-  res.json({ username, admin, canPublish, login: Boolean(APP_PASSWORD) });
+  const { username, admin, canManage, canReply, canPublish } = req.user;
+  res.json({ username, admin, canManage, canReply, canPublish, login: Boolean(APP_PASSWORD) });
 });
 app.post('/api/logout', handleLogout);
-app.use('/api/users', adminOnly);
+app.use('/api/users', allow('admin'));
 app.get('/api/users', (req, res) => res.json(listUsers()));
 app.post('/api/users', wrap(async (req, res) => res.status(201).json(await createUser(req.body || {}))));
 app.put('/api/users/:id', wrap((req, res) => {
-  updateUser(req.params.id, req.body || {});
+  updateUser(req.params.id, req.body || {}, req.user);
   res.json({ ok: true });
 }));
 app.post('/api/users/:id/password', wrap(async (req, res) => res.json(await resetPassword(req.params.id))));
 app.delete('/api/users/:id', wrap((req, res) => {
-  deleteUser(req.params.id);
+  deleteUser(req.params.id, req.user);
   res.json({ ok: true });
 }));
 
@@ -83,7 +83,7 @@ function toInstant(value, addDays = 0) {
 function buildFilter(q, user) {
   const where = [];
   const params = [];
-  if (!user.admin) {
+  if (user.locations !== null) {
     where.push(`r.location_id IN (${user.locations.map(() => '?').join(',')})`);
     params.push(...user.locations);
   }
@@ -173,7 +173,7 @@ app.get('/api/reviews.csv', (req, res) => {
 
 app.post(
   '/api/sync',
-  adminOnly,
+  allow('canManage'),
   wrap(async (req, res) => {
     res.json({ results: await syncAll({ full: req.body?.full === true }) });
   }),
@@ -197,6 +197,7 @@ function writableReview(req) {
 
 app.post(
   '/api/reviews/:id/suggest',
+  allow('canReply'),
   wrap(async (req, res) => {
     const review = writableReview(req);
     const { text, costUsd } = await suggestReply(review, review, getSettings.get(review.location_id));
@@ -207,6 +208,7 @@ app.post(
 
 app.put(
   '/api/reviews/:id/draft',
+  allow('canReply'),
   wrap(async (req, res) => {
     writableReview(req);
     const text = String(req.body?.draft ?? '').trim();
@@ -222,9 +224,9 @@ app.put(
 // Publica en Google. Solo se llama tras confirmar en la interfaz; el texto lo envía la persona.
 app.post(
   '/api/reviews/:id/publish',
+  allow('canPublish'),
   wrap(async (req, res) => {
     const review = writableReview(req);
-    if (!req.user.canPublish) return res.status(403).json({ error: 'Tu usuario puede preparar borradores, pero no publicar.' });
     const text = String(req.body?.text ?? '').trim();
     if (!text) return res.status(400).json({ error: 'La respuesta está vacía.' });
     if (text.length > 4000) return res.status(400).json({ error: 'La respuesta supera los 4.000 caracteres.' });
@@ -236,13 +238,13 @@ app.post(
   }),
 );
 
-app.get('/api/settings/:loc', adminOnly, (req, res) => {
+app.get('/api/settings/:loc', allow('canManage'), (req, res) => {
   const s = getSettings.get(req.params.loc);
   if (!s) return res.status(404).json({ error: 'Local no encontrado' });
   res.json(s);
 });
 
-app.put('/api/settings/:loc', adminOnly, (req, res) => {
+app.put('/api/settings/:loc', allow('canManage'), (req, res) => {
   if (!getSettings.get(req.params.loc)) return res.status(404).json({ error: 'Local no encontrado' });
   const b = req.body || {};
   const clean = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -327,7 +329,7 @@ app.get(
 // Lanza un análisis nuevo con la IA (cuesta dinero: solo cuando la persona lo pide).
 app.post(
   '/api/tracking/:loc/topics',
-  adminOnly,
+  allow('canManage'),
   wrap(async (req, res) => {
     const loc = locationOr404(req);
     const days = [30, 90, 180, 365].includes(Number(req.body?.days)) ? Number(req.body.days) : 90;
@@ -345,16 +347,16 @@ app.post(
   }),
 );
 
-app.get('/api/ai-usage', adminOnly, (req, res) => res.json(usageSummary()));
+app.get('/api/ai-usage', allow('canManage'), (req, res) => res.json(usageSummary()));
 
 // ---------- Códigos QR ----------
-// Cada usuario ve e imprime los QR de sus locales; crearlos, renombrarlos o retirarlos es del administrador.
+// Cada usuario ve e imprime los QR de sus locales; crearlos, renombrarlos o retirarlos necesita canManage.
 app.get('/api/qr', (req, res) => {
   const locations = qrSummary(toInstant(req.query.from, 0), toInstant(req.query.to, 1));
   res.json({ local: IS_LOCAL, locations: locations.filter((l) => canSee(req.user, l.id)) });
 });
-app.post('/api/qr', adminOnly, wrap((req, res) => res.status(201).json(createPoint(String(req.body?.location_id ?? ''), req.body?.label))));
-app.put('/api/qr/:id', adminOnly, wrap((req, res) => res.json(updatePoint(req.params.id, req.body || {}))));
+app.post('/api/qr', allow('canManage'), wrap((req, res) => res.status(201).json(createPoint(String(req.body?.location_id ?? ''), req.body?.label))));
+app.put('/api/qr/:id', allow('canManage'), wrap((req, res) => res.json(updatePoint(req.params.id, req.body || {}))));
 app.get(
   '/api/qr/:id/image.png',
   wrap(async (req, res) => {

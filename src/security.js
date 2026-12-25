@@ -49,10 +49,11 @@ export const requireUser = (enabled) => (req, res, next) => {
   res.status(401).json({ error: 'Inicia sesión para continuar.' });
 };
 
-export function adminOnly(req, res, next) {
-  if (req.user?.admin === true) return next();
-  res.status(403).json({ error: 'Solo el administrador puede hacer esto.' });
-}
+// `permission`: admin, canManage, canReply o canPublish (ver ROLES en users.js).
+export const allow = (permission) => (req, res, next) => {
+  if (req.user?.[permission] === true) return next();
+  res.status(403).json({ error: 'Tu usuario no tiene permiso para hacer esto.' });
+};
 
 // El navegador manda la sesión aunque la petición la lance otra web. Las acciones (entrar, publicar,
 // sincronizar, gastar IA) solo se aceptan si salen del propio panel.

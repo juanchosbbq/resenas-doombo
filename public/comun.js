@@ -28,5 +28,6 @@ export function toast(msg, isError = false) {
 // Las clases solo esconden botones: los permisos los comprueba siempre el servidor.
 export const me = await api('/api/me');
 document.body.classList.toggle('is-admin', me.admin);
+document.body.classList.toggle('can-manage', me.canManage);
 document.body.classList.toggle('can-publish', me.canPublish);
 document.body.classList.toggle('has-login', me.login);
