@@ -54,6 +54,7 @@ export const REPLY_HERE = [
   '10502207181900423552', // Pozuelo
   '14445219987073280314', // Gabriel Lobo
   '11884073101530724188', // Goya
+  '15712057959917022681', // Embajadores
 ];
 
 // Nombre corto de los locales que se descubren, buscándolo en el título de la ficha o en su dirección.
